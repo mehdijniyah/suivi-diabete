@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon Suivi Diabète</title>
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#fff; --ink:#1d2421; --muted:#5d6763; --line:#e4e0d6;
+    --brand:#1f6f5c; --brand-soft:#e3f1ec; --ok:#2e7d4f; --ok-soft:#e5f4ea;
+    --warn:#a35c00; --warn-soft:#fff1dc; --bad:#b3261e; --bad-soft:#fde7e5;
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  header{background:var(--brand);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 18px}
+  header h1{margin:0;font-size:1.35rem}
+  header p{margin:4px 0 0;opacity:.85;font-size:.95rem}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+  .card h2{margin:0 0 6px;font-size:1.15rem}
+  .muted{color:var(--muted);font-size:.92rem}
+  .task{display:flex;gap:14px;align-items:center}
+  .task .ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:1.7rem;flex:none;background:var(--brand-soft)}
+  .task.done .ico{background:var(--ok-soft)}
+  .task .body{flex:1}
+  .status{font-weight:600}
+  .done .status{color:var(--ok)}
+  .todo .status{color:var(--warn)}
+  button,.btn{font:inherit;border:0;border-radius:14px;padding:14px 18px;min-height:52px;cursor:pointer;background:var(--brand);color:#fff;font-weight:600}
+  button.secondary{background:var(--brand-soft);color:var(--brand)}
+  button.ghost{background:transparent;color:var(--brand);border:2px solid var(--line)}
+  button.danger{background:var(--bad-soft);color:var(--bad)}
+  button.big{width:100%;font-size:1.1rem;margin-top:12px}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+  label{display:block;font-weight:600;margin:14px 0 6px}
+  input,select,textarea{font:inherit;width:100%;padding:14px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  input.huge{font-size:2rem;text-align:center;font-weight:700;padding:16px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1;min-width:0}
+  .alert{border-radius:14px;padding:14px 16px;margin:12px 0;font-weight:500}
+  .alert.ok{background:var(--ok-soft);color:var(--ok)}
+  .alert.warn{background:var(--warn-soft);color:var(--warn)}
+  .alert.bad{background:var(--bad-soft);color:var(--bad)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{background:var(--bg);border-radius:14px;padding:12px;text-align:center}
+  .stat b{display:block;font-size:1.4rem}
+  .stat span{font-size:.8rem;color:var(--muted)}
+  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:10}
+  nav button{flex:1;background:none;color:var(--muted);border-radius:0;padding:10px 4px;font-size:.8rem;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px}
+  nav button .i{font-size:1.5rem}
+  nav button[aria-current="page"]{color:var(--brand)}
+  .view{display:none}
+  .view.active{display:block}
+  ul.log{list-style:none;padding:0;margin:0}
+  ul.log li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  ul.log li:last-child{border-bottom:0}
+  .pill{font-weight:700;padding:4px 10px;border-radius:999px;font-size:.95rem;white-space:nowrap}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.ins{background:var(--brand-soft);color:var(--brand)}
+  ul.log .what{flex:1}
+  ul.log .del{background:none;color:var(--muted);min-height:44px;padding:8px 10px}
+  dialog{border:0;border-radius:22px;padding:0;width:min(560px,94vw);max-height:92vh}
+  dialog::backdrop{background:rgba(20,30,25,.45)}
+  dialog form{padding:22px}
+  dialog h2{margin-top:0}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{flex:1;background:var(--bg);color:var(--ink);border:2px solid var(--line);min-width:120px}
+  .seg button[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+  svg text{font-family:inherit}
+  .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+  .toast.show{opacity:1}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .chips button{min-height:44px;padding:8px 14px;background:var(--bg);color:var(--ink);border:2px solid var(--line);font-weight:500}
+  @media print{
+    nav,header,.no-print,button{display:none!important}
+    body{background:#fff;padding:0}
+    .card{border:0;padding:0}
+    .view{display:none!important}
+    #print-area{display:block!important}
+  }
+  #print-area{display:none}
+  #print-area table{width:100%;border-collapse:collapse;font-size:12px}
+  #print-area th,#print-area td{border:1px solid #999;padding:4px 6px;text-align:left}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="hello">Bonjour 👋</h1>
+  <p id="today-date"></p>
+</header>
+
+<main>
+  <!-- ========== AUJOURD'HUI ========== -->
+  <section class="view active" id="v-today" aria-label="Aujourd'hui">
+    <div id="banner"></div>
+
+    <div class="card task" id="task-gly">
+      <div class="ico">🩸</div>
+      <div class="body">
+        <h2>Glycémie du matin</h2>
+        <div class="status" id="gly-status"></div>
+        <div class="muted" id="gly-detail"></div>
+      </div>
+    </div>
+    <button class="big" id="btn-add-gly">🩸 Noter ma glycémie</button>
+
+    <div class="card task" id="task-ins" style="margin-top:18px">
+      <div class="ico">💉</div>
+      <div class="body">
+        <h2>Insuline du soir</h2>
+        <div class="status" id="ins-status"></div>
+        <div class="muted" id="ins-detail"></div>
+      </div>
+    </div>
+    <button class="big" id="btn-add-ins">💉 J'ai fait mon injection</button>
+
+    <div class="card" style="margin-top:18px">
+      <h2>Ces 7 derniers jours</h2>
+      <div class="stats" id="stats7"></div>
+    </div>
+  </section>
+
+  <!-- ========== HISTORIQUE ========== -->
+  <section class="view" id="v-history" aria-label="Historique">
+    <div class="card">
+      <h2>Glycémie à jeun</h2>
+      <div class="seg" role="group" aria-label="Période" id="range-seg">
+        <button type="button" data-days="14" aria-pressed="true">14 jours</button>
+        <button type="button" data-days="30" aria-pressed="false">30 jours</button>
+        <button type="button" data-days="90" aria-pressed="false">3 mois</button>
+      </div>
+      <div id="chart" style="margin-top:14px"></div>
+      <div class="stats" id="stats-range" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Journal</h2>
+      <ul class="log" id="log"></ul>
+      <button class="ghost big" id="btn-more" hidden>Voir plus</button>
+    </div>
+  </section>
+
+  <!-- ========== RAPPELS ========== -->
+  <section class="view" id="v-reminders" aria-label="Rappels">
+    <div class="card">
+      <h2>⏰ Heures des rappels</h2>
+      <div class="row">
+        <div><label for="t-morning">Glycémie (matin)</label><input type="time" id="t-morning"></div>
+        <div><label for="t-evening">Insuline (soir)</label><input type="time" id="t-evening"></div>
+      </div>
+      <label for="t-late">Relancer si oublié après</label>
+      <select id="t-late">
+        <option value="30">30 minutes</option>
+        <option value="60">1 heure</option>
+        <option value="120">2 heures</option>
+        <option value="0">Ne pas relancer</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <h2>📅 Rappels fiables (recommandé)</h2>
+      <p class="muted">Ajoute 2 alarmes quotidiennes dans l'agenda du téléphone. Elles sonnent même si l'application est fermée ou le téléphone en veille.</p>
+      <button class="big" id="btn-ics">📅 Ajouter les rappels à l'agenda</button>
+    </div>
+
+    <div class="card">
+      <h2>🔔 Notifications de l'application</h2>
+      <p class="muted">Rappels et relances quand l'application est ouverte ou en arrière-plan. Pour une alarme garantie, utilisez aussi l'agenda ci-dessus.</p>
+      <div id="notif-state" class="alert warn"></div>
+      <div class="row">
+        <button class="secondary" id="btn-notif">Activer</button>
+        <button class="ghost" id="btn-notif-test">Tester</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== RÉGLAGES ========== -->
+  <section class="view" id="v-settings" aria-label="Réglages">
+    <div class="card">
+      <h2>👤 Profil</h2>
+      <label for="s-name">Prénom</label>
+      <input id="s-name" autocomplete="given-name" placeholder="ex. Fatima">
+      <label for="s-unit">Unité de glycémie</label>
+      <select id="s-unit"><option value="gL">g/L (ex. 1,10)</option><option value="mgdL">mg/dL (ex. 110)</option><option value="mmol">mmol/L (ex. 6,1)</option></select>
+      <label for="s-insulin">Nom de l'insuline</label>
+      <input id="s-insulin" placeholder="ex. Lantus, Toujeo, Levemir…">
+      <label for="s-dose">Dose habituelle (unités)</label>
+      <input id="s-dose" type="text" inputmode="decimal" placeholder="ex. 18">
+    </div>
+    <div class="card">
+      <h2>🎯 Objectifs à jeun</h2>
+      <p class="muted">À définir avec le médecin. Par défaut : 0,80 – 1,30 g/L.</p>
+      <div class="row">
+        <div><label for="s-low">Minimum</label><input id="s-low" type="text" inputmode="decimal"></div>
+        <div><label for="s-high">Maximum</label><input id="s-high" type="text" inputmode="decimal"></div>
+      </div>
+      <p class="muted" id="unit-hint"></p>
+    </div>
+    <div class="card">
+      <h2>🩺 Pour le médecin</h2>
+      <div class="row">
+        <button class="secondary" id="btn-print">🖨️ Imprimer / PDF</button>
+        <button class="secondary" id="btn-csv">📊 Export Excel</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>💾 Sauvegarde</h2>
+      <p class="muted">Les données restent uniquement sur ce téléphone. Faites une sauvegarde de temps en temps.</p>
+      <div class="row">
+        <button class="secondary" id="btn-backup">Sauvegarder</button>
+        <button class="ghost" id="btn-restore">Restaurer</button>
+      </div>
+      <input type="file" id="file-restore" accept="application/json" hidden>
+    </div>
+    <p class="muted" style="text-align:center;padding:0 10px">Cette application aide au suivi et ne remplace pas l'avis médical. Ne modifiez jamais votre dose d'insuline sans l'accord de votre médecin.</p>
+  </section>
+
+  <div id="print-area"></div>
+</main>
+
+<nav aria-label="Navigation principale">
+  <button data-view="today" aria-current="page"><span class="i">🏠</span>Aujourd'hui</button>
+  <button data-view="history"><span class="i">📈</span>Historique</button>
+  <button data-view="reminders"><span class="i">⏰</span>Rappels</button>
+  <button data-view="settings"><span class="i">⚙️</span>Réglages</button>
+</nav>
+
+<!-- Saisie glycémie -->
+<dialog id="d-gly" aria-labelledby="d-gly-t">
+  <form method="dialog" id="f-gly">
+    <h2 id="d-gly-t">🩸 Ma glycémie</h2>
+    <label for="g-val">Résultat (<span class="unit-label"></span>)</label>
+    <input class="huge" id="g-val" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9]+([.,][0-9]+)?" required>
+    <div id="g-feedback"></div>
+    <label for="g-ctx">Moment</label>
+    <select id="g-ctx">
+      <option value="jeun">À jeun (matin)</option>
+      <option value="avant">Avant un repas</option>
+      <option value="apres">2 h après un repas</option>
+      <option value="coucher">Au coucher</option>
+      <option value="malaise">Malaise / contrôle</option>
+    </select>
+    <div class="row">
+      <div><label for="g-date">Date</label><input type="date" id="g-date" required></div>
+      <div><label for="g-time">Heure</label><input type="time" id="g-time" required></div>
+    </div>
+    <label for="g-note">Note (facultatif)</label>
+    <input id="g-note" placeholder="ex. repas de fête hier soir">
+    <div class="row" style="margin-top:18px">
+      <button type="button" class="ghost" value="cancel" data-close>Annuler</button>
+      <button type="submit" value="save">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Saisie insuline -->
+<dialog id="d-ins" aria-labelledby="d-ins-t">
+  <form method="dialog" id="f-ins">
+    <h2 id="d-ins-t">💉 Mon injection</h2>
+    <div id="i-warning"></div>
+    <label for="i-dose">Dose (unités)</label>
+    <input class="huge" id="i-dose" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9]+([.,][0-9]+)?" required>
+    <label for="i-name">Insuline</label>
+    <input id="i-name">
+    <label>Zone d'injection</label>
+    <div class="chips" id="i-site">
+      <button type="button" data-site="Ventre">Ventre</button>
+      <button type="button" data-site="Cuisse G">Cuisse G</button>
+      <button type="button" data-site="Cuisse D">Cuisse D</button>
+      <button type="button" data-site="Bras G">Bras G</button>
+      <button type="button" data-site="Bras D">Bras D</button>
+    </div>
+    <p class="muted" id="i-site-hint"></p>
+    <div class="row">
+      <div><label for="i-date">Date</label><input type="date" id="i-date" required></div>
+      <div><label for="i-time">Heure</label><input type="time" id="i-time" required></div>
+    </div>
+    <label for="i-note">Note (facultatif)</label>
+    <input id="i-note">
+    <div class="row" style="margin-top:18px">
+      <button type="button" class="ghost" data-close>Annuler</button>
+      <button type="submit">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================
+   Données & utilitaires
+   Les glycémies sont stockées en mg/dL (unité de référence).
+   ========================================================= */
+const LS_ENTRIES = 'sd.entries', LS_SETTINGS = 'sd.settings', LS_NOTIFIED = 'sd.notified';
+const DEFAULTS = { name:'', unit:'gL', insulin:'', dose:'', low:80, high:130, morning:'08:00', evening:'21:00', late:60 };
+const HYPO = 70, HYPO_SEVERE = 54, HYPER = 250;
+
+const $ = s => document.querySelector(s);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let entries = load(LS_ENTRIES, []);
+let settings = { ...DEFAULTS, ...load(LS_SETTINGS, {}) };
+const persist = () => save(LS_ENTRIES, entries);
+
+const pad = n => String(n).padStart(2, '0');
+const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtDate = d => d.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' });
+const fmtShort = d => d.toLocaleDateString('fr-FR', { day:'numeric', month:'short' });
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const UNITS = {
+  gL:   { label:'g/L',    to: mg => mg/100,   from: v => v*100,   dec:2 },
+  mgdL: { label:'mg/dL',  to: mg => mg,       from: v => v,       dec:0 },
+  mmol: { label:'mmol/L', to: mg => mg/18.016, from: v => v*18.016, dec:1 },
+};
+const U = () => UNITS[settings.unit];
+const fmtG = mg => U().to(mg).toLocaleString('fr-FR', { minimumFractionDigits:U().dec, maximumFractionDigits:U().dec });
+const parseNum = v => parseFloat(String(v).replace(',', '.'));
+
+function level(mg){
+  if (mg < HYPO_SEVERE) return { cls:'bad', txt:'Hypoglycémie sévère' };
+  if (mg < HYPO)        return { cls:'bad', txt:'Hypoglycémie' };
+  if (mg >= HYPER)      return { cls:'bad', txt:'Très élevée' };
+  if (mg < settings.low)  return { cls:'warn', txt:'Un peu basse' };
+  if (mg > settings.high) return { cls:'warn', txt:'Au-dessus de l\'objectif' };
+  return { cls:'ok', txt:'Dans l\'objectif' };
+}
+function adviceHTML(mg){
+  if (mg < HYPO) return `<div class="alert bad"><b>⚠️ Hypoglycémie.</b> Prenez tout de suite 15 g de sucre rapide (3 morceaux de sucre ou 1 petit verre de jus de fruit), puis recontrôlez dans 15 minutes. Si vous ne vous sentez pas bien ou si cela ne remonte pas, appelez le 15 (ou le 112).</div>`;
+  if (mg >= HYPER) return `<div class="alert bad"><b>⚠️ Glycémie très élevée.</b> Buvez de l'eau et recontrôlez plus tard. Si cela se répète ou si vous vous sentez mal (soif intense, vomissements, fatigue), contactez votre médecin.</div>`;
+  if (mg > settings.high) return `<div class="alert warn">Au-dessus de l'objectif. Si cela se répète plusieurs jours de suite, parlez-en à votre médecin.</div>`;
+  if (mg < settings.low) return `<div class="alert warn">Un peu basse. Restez attentive aux signes de malaise (sueurs, tremblements).</div>`;
+  return `<div class="alert ok">✅ Très bien, dans l'objectif !</div>`;
+}
+
+const byDay = (type, d = new Date()) => entries.filter(e => e.type === type && dayKey(new Date(e.ts)) === dayKey(d));
+const sorted = () => [...entries].sort((a, b) => b.ts - a.ts);
+
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600); }
+
+/* ============ Navigation ============ */
+function show(view){
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + view));
+  document.querySelectorAll('nav button').forEach(b => b.dataset.view === view ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+  window.scrollTo(0, 0);
+  render();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.view));
+
+/* ============ Aujourd'hui ============ */
+function stats(list){
+  const vals = list.map(e => e.value);
+  if (!vals.length) return { n:0 };
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const inRange = vals.filter(v => v >= settings.low && v <= settings.high).length;
+  const hypos = vals.filter(v => v < HYPO).length;
+  return { n: vals.length, avg, pct: Math.round(inRange / vals.length * 100), hypos };
+}
+function statsHTML(s, extra){
+  if (!s.n) return `<div class="stat" style="grid-column:1/-1"><span>Pas encore de mesures</span></div>`;
+  return `<div class="stat"><b>${fmtG(s.avg)}</b><span>moyenne à jeun (${U().label})</span></div>
+          <div class="stat"><b>${s.pct}%</b><span>dans l'objectif</span></div>
+          <div class="stat"><b style="color:${s.hypos ? 'var(--bad)' : 'inherit'}">${s.hypos}</b><span>hypoglycémie${s.hypos > 1 ? 's' : ''}</span></div>${extra || ''}`;
+}
+function fasting(days){
+  const since = Date.now() - days * 864e5;
+  return entries.filter(e => e.type === 'glucose' && e.ctx === 'jeun' && e.ts >= since);
+}
+
+function renderToday(){
+  const now = new Date();
+  $('#hello').textContent = settings.name ? `Bonjour ${settings.name} 👋` : 'Bonjour 👋';
+  $('#today-date').textContent = fmtDate(now).replace(/^./, c => c.toUpperCase());
+
+  const g = byDay('glucose').filter(e => e.ctx === 'jeun').sort((a, b) => a.ts - b.ts)[0];
+  const tg = $('#task-gly');
+  if (g){
+    const l = level(g.value);
+    tg.className = 'card task done';
+    $('#gly-status').innerHTML = `✅ ${fmtG(g.value)} ${U().label} <span class="pill ${l.cls}">${l.txt}</span>`;
+    $('#gly-detail').textContent = `Mesurée à ${hhmm(new Date(g.ts))}`;
+  } else {
+    tg.className = 'card task todo';
+    $('#gly-status').textContent = 'À faire';
+    $('#gly-detail').textContent = `Rappel à ${settings.morning}`;
+  }
+
+  const i = byDay('insulin')[0];
+  const ti = $('#task-ins');
+  if (i){
+    ti.className = 'card task done';
+    $('#ins-status').textContent = `✅ ${String(i.dose).replace('.', ',')} unités${i.name ? ' de ' + i.name : ''}`;
+    $('#ins-detail').textContent = `Faite à ${hhmm(new Date(i.ts))}${i.site ? ' · ' + i.site : ''}`;
+    $('#btn-add-ins').textContent = '💉 Ajouter une autre injection';
+    $('#btn-add-ins').className = 'big ghost';
+  } else {
+    ti.className = 'card task todo';
+    $('#ins-status').textContent = 'À faire ce soir';
+    $('#ins-detail').textContent = `Rappel à ${settings.evening}${settings.dose ? ' · ' + settings.dose + ' unités' : ''}`;
+    $('#btn-add-ins').textContent = '💉 J\'ai fait mon injection';
+    $('#btn-add-ins').className = 'big';
+  }
+
+  // Bannière : alerte si hypo récente ou valeurs hautes répétées, ou injection d'hier oubliée
+  let banner = '';
+  const yest = new Date(Date.now() - 864e5);
+  const anyEntries = entries.length > 0;
+  if (anyEntries && !byDay('insulin', yest).length && entries.some(e => e.ts < new Date(dayKey(yest)).getTime()))
+    banner += `<div class="alert warn">⚠️ Aucune injection notée hier soir. Si elle a été oubliée, ne doublez pas la dose : demandez conseil à votre médecin ou pharmacien.</div>`;
+  const last3 = fasting(4).sort((a, b) => b.ts - a.ts).slice(0, 3);
+  if (last3.length === 3 && last3.every(e => e.value > settings.high))
+    banner += `<div class="alert warn">📈 Glycémie à jeun au-dessus de l'objectif 3 matins de suite. Pensez à en parler à votre médecin.</div>`;
+  if (last3.some(e => e.value < HYPO))
+    banner += `<div class="alert bad">⚠️ Une hypoglycémie a été notée ces derniers jours. Signalez-la à votre médecin.</div>`;
+  $('#banner').innerHTML = banner;
+
+  $('#stats7').innerHTML = statsHTML(stats(fasting(7)));
+}
+
+/* ============ Historique ============ */
+let rangeDays = 14, logLimit = 30;
+$('#range-seg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  rangeDays = +b.dataset.days;
+  $('#range-seg').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderHistory();
+};
+function chartSVG(list, days){
+  const W = 600, H = 320, L = 70, R = 14, T = 16, B = 40;
+  if (!list.length) return `<p class="muted">Pas encore de mesures à jeun sur cette période.</p>`;
+  const t1 = new Date(); t1.setHours(23, 59, 59, 999);
+  const t0 = t1.getTime() - days * 864e5;
+  const vals = list.map(e => e.value);
+  const yMin = Math.max(0, Math.min(60, ...vals) - 10), yMax = Math.max(200, ...vals) + 10;
+  const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+  const y = v => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B);
+  const pts = [...list].sort((a, b) => a.ts - b.ts);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Courbe de glycémie à jeun">`;
+  s += `<rect x="${L}" y="${y(settings.high)}" width="${W-L-R}" height="${y(settings.low)-y(settings.high)}" fill="#e5f4ea"/>`;
+  s += `<line x1="${L}" x2="${W-R}" y1="${y(HYPO)}" y2="${y(HYPO)}" stroke="#b3261e" stroke-dasharray="4 4" stroke-width="1.5"/>`;
+  for (const v of [HYPO, settings.low, settings.high, Math.round(yMax / 50) * 50])
+    if (v > yMin && v < yMax) s += `<text x="${L-6}" y="${y(v)+5}" text-anchor="end" font-size="22" fill="#5d6763">${fmtG(v)}</text>`;
+  const step = days <= 14 ? 4 : days <= 30 ? 10 : 30;
+  for (let d = 0; d <= days; d += step){
+    const t = t1.getTime() - d * 864e5;
+    s += `<text x="${x(t)}" y="${H-8}" text-anchor="middle" font-size="20" fill="#5d6763">${fmtShort(new Date(t))}</text>`;
+  }
+  s += `<polyline fill="none" stroke="#1f6f5c" stroke-width="3.5" points="${pts.map(e => x(e.ts) + ',' + y(e.value)).join(' ')}"/>`;
+  for (const e of pts){
+    const c = { ok:'#2e7d4f', warn:'#a35c00', bad:'#b3261e' }[level(e.value).cls];
+    s += `<circle cx="${x(e.ts)}" cy="${y(e.value)}" r="8" fill="${c}" stroke="#fff" stroke-width="3"><title>${fmtShort(new Date(e.ts))} : ${fmtG(e.value)} ${U().label}</title></circle>`;
+  }
+  return s + `</svg><p class="muted" style="margin:4px 0 0">Bande verte = objectif · pointillés rouges = seuil d'hypoglycémie</p>`;
+}
+function renderHistory(){
+  const list = fasting(rangeDays);
+  $('#chart').innerHTML = chartSVG(list, rangeDays);
+  const since = Date.now() - rangeDays * 864e5;
+  const inj = entries.filter(e => e.type === 'insulin' && e.ts >= since);
+  const injDays = new Set(inj.map(e => dayKey(new Date(e.ts)))).size;
+  $('#stats-range').innerHTML = statsHTML(stats(list));
+  const all = sorted();
+  $('#log').innerHTML = all.slice(0, logLimit).map(e => {
+    const d = new Date(e.ts);
+    const when = `${fmtShort(d)} · ${hhmm(d)}`;
+    if (e.type === 'glucose'){
+      const l = level(e.value);
+      const ctx = { jeun:'À jeun', avant:'Avant repas', apres:'Après repas', coucher:'Coucher', malaise:'Contrôle' }[e.ctx] || '';
+      return `<li><span class="pill ${l.cls}">${fmtG(e.value)}</span><div class="what">🩸 ${ctx}<div class="muted">${when}${e.note ? ' · ' + esc(e.note) : ''}</div></div><button class="del" data-del="${e.id}" aria-label="Supprimer">🗑️</button></li>`;
+    }
+    return `<li><span class="pill ins">${String(e.dose).replace('.', ',')} U</span><div class="what">💉 ${esc(e.name || 'Insuline')}<div class="muted">${when}${e.site ? ' · ' + esc(e.site) : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></div><button class="del" data-del="${e.id}" aria-label="Supprimer">🗑️</button></li>`;
+  }).join('') || '<li class="muted">Rien pour l\'instant.</li>';
+  $('#btn-more').hidden = all.length <= logLimit;
+}
+$('#btn-more').onclick = () => { logLimit += 30; renderHistory(); };
+$('#log').onclick = e => {
+  const id = e.target.closest('[data-del]')?.dataset.del; if (!id) return;
+  if (!confirm('Supprimer cette mesure ?')) return;
+  entries = entries.filter(x => x.id !== id); persist(); render(); toast('Supprimé');
+};
+
+/* ============ Saisies ============ */
+function openDialog(d){ d.showModal(); }
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+function openGly(){
+  const now = new Date();
+  $('#g-val').value = ''; $('#g-note').value = ''; $('#g-feedback').innerHTML = '';
+  $('#g-date').value = dayKey(now); $('#g-time').value = hhmm(now);
+  $('#g-ctx').value = (now.getHours() < 11 && !byDay('glucose').some(e => e.ctx === 'jeun')) ? 'jeun' : 'avant';
+  $('#g-val').placeholder = { gL:'1,10', mgdL:'110', mmol:'6,1' }[settings.unit];
+  openDialog($('#d-gly')); setTimeout(() => $('#g-val').focus(), 50);
+}
+$('#g-val').oninput = () => {
+  const v = parseNum($('#g-val').value);
+  $('#g-feedback').innerHTML = isFinite(v) && v > 0 ? adviceHTML(U().from(v)) : '';
+};
+$('#f-gly').onsubmit = ev => {
+  ev.preventDefault();
+  const v = parseNum($('#g-val').value);
+  const mg = U().from(v);
+  if (!isFinite(mg) || mg < 20 || mg > 600){ toast(`Valeur inhabituelle : vérifiez l'unité (${U().label}).`); return; }
+  const ts = new Date(`${$('#g-date').value}T${$('#g-time').value}`).getTime();
+  entries.push({ id:uid(), type:'glucose', ts, value:Math.round(mg), ctx:$('#g-ctx').value, note:$('#g-note').value.trim() });
+  persist(); $('#d-gly').close(); render();
+  toast(mg < HYPO ? '⚠️ Hypoglycémie : resucrez-vous maintenant' : 'Glycémie enregistrée ✅');
+  if (mg < HYPO) scheduleRecheck();
+};
+
+let selectedSite = '';
+function lastSite(){ return sorted().find(e => e.type === 'insulin' && e.site)?.site; }
+function openIns(){
+  const now = new Date();
+  $('#i-dose').value = String(settings.dose || '').replace('.', ','); $('#i-name').value = settings.insulin || ''; $('#i-note').value = '';
+  $('#i-date').value = dayKey(now); $('#i-time').value = hhmm(now);
+  selectedSite = '';
+  $('#i-site').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  const ls = lastSite();
+  $('#i-site-hint').textContent = ls ? `Dernière zone : ${ls}. Pensez à changer d'endroit.` : '';
+  const today = byDay('insulin')[0];
+  $('#i-warning').innerHTML = today
+    ? `<div class="alert bad"><b>Attention :</b> une injection de ${today.dose} unités a déjà été notée aujourd'hui à ${hhmm(new Date(today.ts))}. Ne refaites pas l'injection si elle a déjà été faite.</div>` : '';
+  openDialog($('#d-ins'));
+}
+$('#i-site').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  selectedSite = b.dataset.site;
+  $('#i-site').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+};
+$('#f-ins').onsubmit = ev => {
+  ev.preventDefault();
+  const dose = parseNum($('#i-dose').value);
+  if (!isFinite(dose) || dose <= 0 || dose > 200){ toast('Dose invalide'); return; }
+  if (settings.dose && Math.abs(dose - settings.dose) / settings.dose > 0.3 &&
+      !confirm(`${dose} unités, c'est différent de votre dose habituelle (${settings.dose}). Confirmer ?`)) return;
+  const ts = new Date(`${$('#i-date').value}T${$('#i-time').value}`).getTime();
+  const name = $('#i-name').value.trim();
+  entries.push({ id:uid(), type:'insulin', ts, dose, name, site:selectedSite, note:$('#i-note').value.trim() });
+  if (name && !settings.insulin){ settings.insulin = name; save(LS_SETTINGS, settings); }
+  persist(); $('#d-ins').close(); render(); toast('Injection enregistrée ✅');
+};
+$('#btn-add-gly').onclick = openGly;
+$('#btn-add-ins').onclick = openIns;
+
+/* ============ Réglages ============ */
+function fillSettings(){
+  $('#s-name').value = settings.name; $('#s-unit').value = settings.unit;
+  $('#s-insulin').value = settings.insulin; $('#s-dose').value = String(settings.dose).replace('.', ',');
+  $('#s-low').value = fmtG(settings.low); $('#s-high').value = fmtG(settings.high);
+  $('#unit-hint').textContent = `En ${U().label}.`;
+  $('#t-morning').value = settings.morning; $('#t-evening').value = settings.evening; $('#t-late').value = settings.late;
+  document.querySelectorAll('.unit-label').forEach(x => x.textContent = U().label);
+}
+function bindSetting(sel, key, conv = v => v){
+  $(sel).addEventListener('change', () => { settings[key] = conv($(sel).value); save(LS_SETTINGS, settings); fillSettings(); render(); toast('Enregistré'); });
+}
+bindSetting('#s-name', 'name', v => v.trim());
+bindSetting('#s-unit', 'unit');
+bindSetting('#s-insulin', 'insulin', v => v.trim());
+bindSetting('#s-dose', 'dose', v => v ? parseNum(v) : '');
+bindSetting('#s-low', 'low', v => Math.round(U().from(parseNum(v))) || DEFAULTS.low);
+bindSetting('#s-high', 'high', v => Math.round(U().from(parseNum(v))) || DEFAULTS.high);
+bindSetting('#t-morning', 'morning');
+bindSetting('#t-evening', 'evening');
+bindSetting('#t-late', 'late', v => +v);
+
+function download(name, content, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$('#btn-backup').onclick = () => download(`suivi-diabete-${dayKey(new Date())}.json`, JSON.stringify({ version:1, settings, entries }, null, 2), 'application/json');
+$('#btn-restore').onclick = () => $('#file-restore').click();
+$('#file-restore').onchange = async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(data.entries)) throw 0;
+    if (!confirm(`Restaurer ${data.entries.length} mesures ? Les données actuelles seront remplacées.`)) return;
+    entries = data.entries; settings = { ...DEFAULTS, ...data.settings };
+    persist(); save(LS_SETTINGS, settings); fillSettings(); render(); toast('Sauvegarde restaurée ✅');
+  } catch { toast('Fichier invalide'); }
+  e.target.value = '';
+};
+$('#btn-csv').onclick = () => {
+  const rows = [['Date', 'Heure', 'Type', 'Moment', `Glycémie (${U().label})`, 'Insuline', 'Dose (U)', 'Zone', 'Note']];
+  for (const e of sorted().reverse()){
+    const d = new Date(e.ts);
+    rows.push(e.type === 'glucose'
+      ? [dayKey(d), hhmm(d), 'Glycémie', e.ctx, fmtG(e.value), '', '', '', e.note]
+      : [dayKey(d), hhmm(d), 'Insuline', '', '', e.name, String(e.dose).replace('.', ','), e.site, e.note]);
+  }
+  download(`suivi-diabete-${dayKey(new Date())}.csv`, '﻿' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'), 'text/csv');
+};
+$('#btn-print').onclick = () => {
+  const since = Date.now() - 30 * 864e5;
+  const days = {};
+  for (const e of entries.filter(e => e.ts >= since)){
+    const k = dayKey(new Date(e.ts)); (days[k] ||= { g:[], i:[] })[e.type === 'glucose' ? 'g' : 'i'].push(e);
+  }
+  const s = stats(fasting(30));
+  $('#print-area').innerHTML = `<h2>Suivi glycémie & insuline${settings.name ? ' — ' + esc(settings.name) : ''}</h2>
+    <p>Période : 30 derniers jours (édité le ${new Date().toLocaleDateString('fr-FR')}). Objectif à jeun : ${fmtG(settings.low)}–${fmtG(settings.high)} ${U().label}.<br>
+    ${s.n ? `Moyenne à jeun : <b>${fmtG(s.avg)} ${U().label}</b> · ${s.pct}% dans l'objectif · ${s.hypos} hypoglycémie(s) · ${s.n} mesures.` : ''}</p>
+    ${chartSVG(fasting(30), 30)}
+    <table><thead><tr><th>Date</th><th>Glycémies (${U().label})</th><th>Insuline</th><th>Notes</th></tr></thead><tbody>
+    ${Object.keys(days).sort().reverse().map(k => {
+      const d = days[k];
+      return `<tr><td>${new Date(k + 'T12:00').toLocaleDateString('fr-FR', { weekday:'short', day:'numeric', month:'short' })}</td>
+        <td>${d.g.sort((a, b) => a.ts - b.ts).map(e => `${hhmm(new Date(e.ts))} : <b>${fmtG(e.value)}</b>${e.ctx !== 'jeun' ? ' (' + e.ctx + ')' : ''}`).join('<br>')}</td>
+        <td>${d.i.map(e => `${hhmm(new Date(e.ts))} : ${e.dose} U ${esc(e.name || '')}`).join('<br>')}</td>
+        <td>${[...d.g, ...d.i].map(e => esc(e.note)).filter(Boolean).join(' · ')}</td></tr>`;
+    }).join('')}</tbody></table>`;
+  window.print();
+};
+
+/* ============ Rappels : agenda (.ics) ============ */
+$('#btn-ics').onclick = () => {
+  const start = new Date(); const ymd = dayKey(start).replace(/-/g, '');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const ev = (id, time, title, desc) => {
+    const [h, m] = time.split(':');
+    const lines = ['BEGIN:VEVENT', `UID:${id}-${ymd}@suivi-diabete`, `DTSTAMP:${stamp}`, `DTSTART:${ymd}T${h}${m}00`, 'DURATION:PT15M',
+      'RRULE:FREQ=DAILY', `SUMMARY:${title}`, `DESCRIPTION:${desc}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'TRIGGER:PT0M', 'END:VALARM'];
+    if (settings.late) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:Rappel : ${title}`, `TRIGGER:PT${settings.late}M`, 'END:VALARM');
+    return lines.concat('END:VEVENT');
+  };
+  const dose = settings.dose ? ` (${settings.dose} unités${settings.insulin ? ' de ' + settings.insulin : ''})` : '';
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Suivi Diabete//FR', 'CALSCALE:GREGORIAN',
+    ...ev('glycemie', settings.morning, '🩸 Mesurer la glycémie à jeun', 'Avant le petit-déjeuner. Notez le résultat dans l\'application.'),
+    ...ev('insuline', settings.evening, '💉 Injection d\'insuline' + dose, 'Pensez à noter l\'injection dans l\'application pour éviter un oubli ou une double dose.'),
+    'END:VCALENDAR'].join('\r\n');
+  download('rappels-diabete.ics', ics, 'text/calendar');
+  toast('Ouvrez le fichier pour l\'ajouter à l\'agenda');
+};
+
+/* ============ Rappels : notifications ============ */
+let swReg = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => swReg = r).catch(() => {});
+
+function notifState(){
+  const el = $('#notif-state');
+  if (!('Notification' in window)){ el.className = 'alert warn'; el.textContent = 'Ce navigateur ne gère pas les notifications. Sur iPhone : ajoutez d\'abord l\'application à l\'écran d\'accueil (Partager → Sur l\'écran d\'accueil).'; $('#btn-notif').hidden = true; return; }
+  const p = Notification.permission;
+  el.className = 'alert ' + (p === 'granted' ? 'ok' : p === 'denied' ? 'bad' : 'warn');
+  el.textContent = p === 'granted' ? '✅ Notifications activées' : p === 'denied' ? 'Notifications bloquées : autorisez-les dans les réglages du navigateur.' : 'Notifications pas encore activées.';
+  $('#btn-notif').hidden = p !== 'default';
+}
+$('#btn-notif').onclick = async () => { await Notification.requestPermission(); notifState(); };
+$('#btn-notif-test').onclick = () => notify('🔔 Test', 'Les rappels fonctionnent !', '', true);
+
+async function notify(title, body, action, force){
+  if (!('Notification' in window) || Notification.permission !== 'granted'){ if (force) toast('Activez d\'abord les notifications'); return; }
+  const opts = { body, icon:'icon.svg', badge:'icon.svg', tag: action || 'test', renotify:true, requireInteraction:true, vibrate:[300, 150, 300], data:{ action } };
+  try { (swReg || await navigator.serviceWorker?.ready)?.showNotification(title, opts) ?? new Notification(title, opts); }
+  catch { new Notification(title, opts); }
+}
+function minutesOf(t){ const [h, m] = t.split(':'); return +h * 60 + +m; }
+function checkReminders(){
+  const now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), today = dayKey(now);
+  const sent = load(LS_NOTIFIED, {});
+  if (sent.day !== today){ sent.day = today; sent.keys = []; }
+  const fire = (key, title, body, action) => { if (!sent.keys.includes(key)){ sent.keys.push(key); save(LS_NOTIFIED, sent); notify(title, body, action); } };
+  const glyDone = byDay('glucose').some(e => e.ctx === 'jeun');
+  const insDone = byDay('insulin').length > 0;
+  const m = minutesOf(settings.morning), ev = minutesOf(settings.evening);
+  if (!glyDone && mins >= m && mins < 14 * 60){
+    fire('gly', '🩸 Glycémie du matin', 'C\'est l\'heure de mesurer votre glycémie à jeun.', 'gly');
+    if (settings.late && mins >= m + settings.late) fire('gly-late', '🩸 Glycémie pas encore notée', 'Avez-vous mesuré votre glycémie ce matin ?', 'gly');
+  }
+  if (!insDone && mins >= ev){
+    fire('ins', '💉 Injection d\'insuline', `C'est l'heure de votre injection${settings.dose ? ' (' + settings.dose + ' unités)' : ''}.`, 'ins');
+    if (settings.late && mins >= ev + settings.late) fire('ins-late', '💉 Injection pas encore notée', 'Avez-vous fait votre injection ? Si oui, notez-la.', 'ins');
+  }
+  if (sent.recheck && Date.now() >= sent.recheck){ delete sent.recheck; save(LS_NOTIFIED, sent); notify('🩸 Recontrôle', 'Cela fait 15 minutes : recontrôlez votre glycémie.', 'gly'); }
+}
+function scheduleRecheck(){
+  const sent = load(LS_NOTIFIED, {}); sent.recheck = Date.now() + 15 * 60e3; save(LS_NOTIFIED, sent);
+}
+setInterval(checkReminders, 30e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ render(); checkReminders(); } });
+
+/* ============ Démarrage ============ */
+function render(){
+  renderToday();
+  if ($('#v-history').classList.contains('active')) renderHistory();
+  notifState();
+}
+function handleHash(){
+  const h = location.hash.slice(1);
+  if (h === 'gly'){ show('today'); openGly(); }
+  if (h === 'ins'){ show('today'); openIns(); }
+  if (h) history.replaceState(null, '', location.pathname);
+}
+fillSettings(); render(); checkReminders(); handleHash();
+window.addEventListener('hashchange', handleHash);
+</script>
+</body>
+</html>
