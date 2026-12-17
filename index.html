@@ -6,6 +6,7 @@
 <title>Mon Suivi Diabète</title>
 <meta name="theme-color" content="#1f6f5c">
 <link rel="manifest" href="manifest.json">
+<script src="config.js"></script>
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -85,6 +86,14 @@
     #print-area{display:block!important}
   }
   #print-area{display:none}
+  body.viewer .owner-only{display:none!important}
+  body:not(.viewer) .viewer-only{display:none!important}
+  body:not(.cloud) .cloud-only{display:none!important}
+  body.cloud .local-only{display:none!important}
+  body.auth-mode nav, body.booting nav{display:none}
+  #sync-badge{margin-top:6px;font-size:.85rem;opacity:.9}
+  .code{font:700 2.2rem/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em;text-align:center;background:var(--brand-soft);color:var(--brand);border-radius:14px;padding:14px;margin:12px 0}
+  .linkbtn{background:none;color:var(--brand);text-decoration:underline;min-height:44px;padding:8px;font-weight:500}
   #print-area table{width:100%;border-collapse:collapse;font-size:12px}
   #print-area th,#print-area td{border:1px solid #999;padding:4px 6px;text-align:left}
 </style>
@@ -93,9 +102,61 @@
 <header>
   <h1 id="hello">Bonjour 👋</h1>
   <p id="today-date"></p>
+  <p id="sync-badge" class="cloud-only" aria-live="polite"></p>
 </header>
 
 <main>
+  <!-- ========== CHARGEMENT / CONNEXION / PREMIÈRE CONFIGURATION ========== -->
+  <section class="view" id="v-boot" aria-label="Chargement">
+    <div class="card"><p class="muted" style="text-align:center">Chargement…</p></div>
+  </section>
+
+  <section class="view" id="v-auth" aria-label="Connexion">
+    <div class="card">
+      <h2 id="auth-title">Connexion</h2>
+      <div class="seg" role="group" aria-label="Connexion ou inscription" id="auth-seg">
+        <button type="button" data-mode="login" aria-pressed="true">Se connecter</button>
+        <button type="button" data-mode="signup" aria-pressed="false">Créer un compte</button>
+      </div>
+      <form id="f-auth" novalidate>
+        <div id="a-name-wrap" hidden>
+          <label for="a-name">Prénom</label>
+          <input id="a-name" autocomplete="given-name" maxlength="60" placeholder="ex. Fatima">
+        </div>
+        <div id="a-email-wrap">
+          <label for="a-email">Email</label>
+          <input id="a-email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
+        </div>
+        <div id="a-pass-wrap">
+          <label for="a-pass">Mot de passe</label>
+          <input id="a-pass" type="password" autocomplete="current-password" minlength="8">
+          <p class="muted" id="a-pass-hint" hidden>8 caractères minimum.</p>
+        </div>
+        <div id="auth-msg"></div>
+        <button class="big" type="submit" id="a-submit">Se connecter</button>
+      </form>
+      <button type="button" class="linkbtn" id="a-forgot">Mot de passe oublié ?</button>
+    </div>
+  </section>
+
+  <section class="view" id="v-setup" aria-label="Première configuration">
+    <div class="card">
+      <h2>Bienvenue ! 👋</h2>
+      <p>Pour commencer, dites-nous qui vous êtes :</p>
+      <button class="big" id="setup-owner">🩸 Je fais mon propre suivi</button>
+      <p class="muted">Je mesure ma glycémie et je fais mes injections.</p>
+      <button class="big secondary" id="setup-viewer">👨‍👩‍👧 Je suis un proche</button>
+      <p class="muted">J'ai reçu un code d'invitation pour suivre quelqu'un.</p>
+      <form id="f-join" hidden>
+        <label for="j-code">Code d'invitation</label>
+        <input id="j-code" class="huge" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="ABC234">
+        <button class="big" type="submit">Rejoindre</button>
+      </form>
+      <div id="setup-msg"></div>
+      <button class="linkbtn" data-logout>Se déconnecter</button>
+    </div>
+  </section>
+
   <!-- ========== AUJOURD'HUI ========== -->
   <section class="view active" id="v-today" aria-label="Aujourd'hui">
     <div id="banner"></div>
@@ -108,7 +169,7 @@
         <div class="muted" id="gly-detail"></div>
       </div>
     </div>
-    <button class="big" id="btn-add-gly">🩸 Noter ma glycémie</button>
+    <button class="big owner-only" id="btn-add-gly">🩸 Noter ma glycémie</button>
 
     <div class="card task" id="task-ins" style="margin-top:18px">
       <div class="ico">💉</div>
@@ -118,7 +179,7 @@
         <div class="muted" id="ins-detail"></div>
       </div>
     </div>
-    <button class="big" id="btn-add-ins">💉 J'ai fait mon injection</button>
+    <button class="big owner-only" id="btn-add-ins">💉 J'ai fait mon injection</button>
 
     <div class="card" style="margin-top:18px">
       <h2>Ces 7 derniers jours</h2>
@@ -181,6 +242,21 @@
 
   <!-- ========== RÉGLAGES ========== -->
   <section class="view" id="v-settings" aria-label="Réglages">
+    <div class="card cloud-only" id="account-card">
+      <h2>🔐 Mon compte</h2>
+      <p id="acc-info" style="margin:0"></p>
+      <p class="muted" id="sync-info"></p>
+      <div id="patient-switch"></div>
+      <div class="owner-only">
+        <h2 style="margin-top:18px">👨‍👩‍👧 Proches qui suivent</h2>
+        <p class="muted">Ils voient les mesures et les injections en lecture seule, et reçoivent une alerte en cas d'oubli ou d'hypoglycémie (quand l'application est ouverte sur leur téléphone).</p>
+        <ul class="log" id="members"></ul>
+        <button class="secondary big" id="btn-invite">➕ Inviter un proche</button>
+        <div id="invite-out"></div>
+      </div>
+      <button class="ghost big viewer-only" id="btn-leave">Ne plus suivre ce carnet</button>
+      <button class="ghost big" data-logout>Se déconnecter</button>
+    </div>
     <div class="card">
       <h2>👤 Profil</h2>
       <label for="s-name">Prénom</label>
@@ -210,10 +286,10 @@
     </div>
     <div class="card">
       <h2>💾 Sauvegarde</h2>
-      <p class="muted">Les données restent uniquement sur ce téléphone. Faites une sauvegarde de temps en temps.</p>
+      <p class="muted"><span class="local-only">Les données restent uniquement sur ce téléphone. Faites une sauvegarde de temps en temps.</span><span class="cloud-only">Vos données sont enregistrées en ligne sur votre compte. Vous pouvez aussi garder une copie dans un fichier.</span></p>
       <div class="row">
         <button class="secondary" id="btn-backup">Sauvegarder</button>
-        <button class="ghost" id="btn-restore">Restaurer</button>
+        <button class="ghost owner-only" id="btn-restore">Restaurer</button>
       </div>
       <input type="file" id="file-restore" accept="application/json" hidden>
     </div>
@@ -305,14 +381,17 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 let entries = load(LS_ENTRIES, []);
 let settings = { ...DEFAULTS, ...load(LS_SETTINGS, {}) };
-const persist = () => save(LS_ENTRIES, entries);
+let LS_KEY = LS_ENTRIES;            // remplacé par la clé du carnet en mode en ligne
+const persist = () => save(LS_KEY, entries);
+/* Points d'accroche pour la synchronisation en ligne (cloud.js). Sans compte : rien ne se passe. */
+const Sync = { active:false, readOnly:false, added(){}, deleted(){}, settingsChanged(){}, restore(){ return false; }, viewerAlerts(){} };
 
 const pad = n => String(n).padStart(2, '0');
 const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const fmtDate = d => d.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' });
 const fmtShort = d => d.toLocaleDateString('fr-FR', { day:'numeric', month:'short' });
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const UNITS = {
@@ -376,7 +455,7 @@ function fasting(days){
 
 function renderToday(){
   const now = new Date();
-  $('#hello').textContent = settings.name ? `Bonjour ${settings.name} 👋` : 'Bonjour 👋';
+  $('#hello').textContent = Sync.readOnly ? `Suivi de ${settings.name || 'mon proche'}` : settings.name ? `Bonjour ${settings.name} 👋` : 'Bonjour 👋';
   $('#today-date').textContent = fmtDate(now).replace(/^./, c => c.toUpperCase());
 
   const g = byDay('glucose').filter(e => e.ctx === 'jeun').sort((a, b) => a.ts - b.ts)[0];
@@ -399,13 +478,13 @@ function renderToday(){
     $('#ins-status').textContent = `✅ ${String(i.dose).replace('.', ',')} unités${i.name ? ' de ' + i.name : ''}`;
     $('#ins-detail').textContent = `Faite à ${hhmm(new Date(i.ts))}${i.site ? ' · ' + i.site : ''}`;
     $('#btn-add-ins').textContent = '💉 Ajouter une autre injection';
-    $('#btn-add-ins').className = 'big ghost';
+    $('#btn-add-ins').className = 'big ghost owner-only';
   } else {
     ti.className = 'card task todo';
     $('#ins-status').textContent = 'À faire ce soir';
     $('#ins-detail').textContent = `Rappel à ${settings.evening}${settings.dose ? ' · ' + settings.dose + ' unités' : ''}`;
     $('#btn-add-ins').textContent = '💉 J\'ai fait mon injection';
-    $('#btn-add-ins').className = 'big';
+    $('#btn-add-ins').className = 'big owner-only';
   }
 
   // Bannière : alerte si hypo récente ou valeurs hautes répétées, ou injection d'hier oubliée
@@ -473,9 +552,9 @@ function renderHistory(){
     if (e.type === 'glucose'){
       const l = level(e.value);
       const ctx = { jeun:'À jeun', avant:'Avant repas', apres:'Après repas', coucher:'Coucher', malaise:'Contrôle' }[e.ctx] || '';
-      return `<li><span class="pill ${l.cls}">${fmtG(e.value)}</span><div class="what">🩸 ${ctx}<div class="muted">${when}${e.note ? ' · ' + esc(e.note) : ''}</div></div><button class="del" data-del="${e.id}" aria-label="Supprimer">🗑️</button></li>`;
+      return `<li><span class="pill ${l.cls}">${fmtG(e.value)}</span><div class="what">🩸 ${ctx}<div class="muted">${when}${e.note ? ' · ' + esc(e.note) : ''}</div></div><button class="del owner-only" data-del="${e.id}" aria-label="Supprimer">🗑️</button></li>`;
     }
-    return `<li><span class="pill ins">${String(e.dose).replace('.', ',')} U</span><div class="what">💉 ${esc(e.name || 'Insuline')}<div class="muted">${when}${e.site ? ' · ' + esc(e.site) : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></div><button class="del" data-del="${e.id}" aria-label="Supprimer">🗑️</button></li>`;
+    return `<li><span class="pill ins">${String(e.dose).replace('.', ',')} U</span><div class="what">💉 ${esc(e.name || 'Insuline')}<div class="muted">${when}${e.site ? ' · ' + esc(e.site) : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></div><button class="del owner-only" data-del="${e.id}" aria-label="Supprimer">🗑️</button></li>`;
   }).join('') || '<li class="muted">Rien pour l\'instant.</li>';
   $('#btn-more').hidden = all.length <= logLimit;
 }
@@ -483,7 +562,7 @@ $('#btn-more').onclick = () => { logLimit += 30; renderHistory(); };
 $('#log').onclick = e => {
   const id = e.target.closest('[data-del]')?.dataset.del; if (!id) return;
   if (!confirm('Supprimer cette mesure ?')) return;
-  entries = entries.filter(x => x.id !== id); persist(); render(); toast('Supprimé');
+  entries = entries.filter(x => x.id !== id); Sync.deleted(id); persist(); render(); toast('Supprimé');
 };
 
 /* ============ Saisies ============ */
@@ -508,7 +587,8 @@ $('#f-gly').onsubmit = ev => {
   const mg = U().from(v);
   if (!isFinite(mg) || mg < 20 || mg > 600){ toast(`Valeur inhabituelle : vérifiez l'unité (${U().label}).`); return; }
   const ts = new Date(`${$('#g-date').value}T${$('#g-time').value}`).getTime();
-  entries.push({ id:uid(), type:'glucose', ts, value:Math.round(mg), ctx:$('#g-ctx').value, note:$('#g-note').value.trim() });
+  const entry = { id:uid(), type:'glucose', ts, value:Math.round(mg), ctx:$('#g-ctx').value, note:$('#g-note').value.trim() };
+  entries.push(entry); Sync.added(entry);
   persist(); $('#d-gly').close(); render();
   toast(mg < HYPO ? '⚠️ Hypoglycémie : resucrez-vous maintenant' : 'Glycémie enregistrée ✅');
   if (mg < HYPO) scheduleRecheck();
@@ -542,8 +622,9 @@ $('#f-ins').onsubmit = ev => {
       !confirm(`${dose} unités, c'est différent de votre dose habituelle (${settings.dose}). Confirmer ?`)) return;
   const ts = new Date(`${$('#i-date').value}T${$('#i-time').value}`).getTime();
   const name = $('#i-name').value.trim();
-  entries.push({ id:uid(), type:'insulin', ts, dose, name, site:selectedSite, note:$('#i-note').value.trim() });
-  if (name && !settings.insulin){ settings.insulin = name; save(LS_SETTINGS, settings); }
+  const entry = { id:uid(), type:'insulin', ts, dose, name, site:selectedSite, note:$('#i-note').value.trim() };
+  entries.push(entry); Sync.added(entry);
+  if (name && !settings.insulin){ settings.insulin = name; save(LS_SETTINGS, settings); Sync.settingsChanged(); }
   persist(); $('#d-ins').close(); render(); toast('Injection enregistrée ✅');
 };
 $('#btn-add-gly').onclick = openGly;
@@ -557,9 +638,10 @@ function fillSettings(){
   $('#unit-hint').textContent = `En ${U().label}.`;
   $('#t-morning').value = settings.morning; $('#t-evening').value = settings.evening; $('#t-late').value = settings.late;
   document.querySelectorAll('.unit-label').forEach(x => x.textContent = U().label);
+  document.querySelectorAll('#v-settings input, #v-settings select, #v-reminders input, #v-reminders select').forEach(el => { if (el.type !== 'file') el.disabled = Sync.readOnly; });
 }
 function bindSetting(sel, key, conv = v => v){
-  $(sel).addEventListener('change', () => { settings[key] = conv($(sel).value); save(LS_SETTINGS, settings); fillSettings(); render(); toast('Enregistré'); });
+  $(sel).addEventListener('change', () => { if (Sync.readOnly) return; settings[key] = conv($(sel).value); save(LS_SETTINGS, settings); Sync.settingsChanged(); fillSettings(); render(); toast('Enregistré'); });
 }
 bindSetting('#s-name', 'name', v => v.trim());
 bindSetting('#s-unit', 'unit');
@@ -583,6 +665,10 @@ $('#file-restore').onchange = async e => {
   try {
     const data = JSON.parse(await e.target.files[0].text());
     if (!Array.isArray(data.entries)) throw 0;
+    if (Sync.active){
+      if (!confirm(`Ajouter les ${data.entries.length} mesures de ce fichier à votre carnet en ligne ?`)) return;
+      Sync.restore(data.entries); render(); toast('Mesures ajoutées ✅'); return;
+    }
     if (!confirm(`Restaurer ${data.entries.length} mesures ? Les données actuelles seront remplacées.`)) return;
     entries = data.entries; settings = { ...DEFAULTS, ...data.settings };
     persist(); save(LS_SETTINGS, settings); fillSettings(); render(); toast('Sauvegarde restaurée ✅');
@@ -660,11 +746,16 @@ $('#btn-notif-test').onclick = () => notify('🔔 Test', 'Les rappels fonctionne
 async function notify(title, body, action, force){
   if (!('Notification' in window) || Notification.permission !== 'granted'){ if (force) toast('Activez d\'abord les notifications'); return; }
   const opts = { body, icon:'icon.svg', badge:'icon.svg', tag: action || 'test', renotify:true, requireInteraction:true, vibrate:[300, 150, 300], data:{ action } };
-  try { (swReg || await navigator.serviceWorker?.ready)?.showNotification(title, opts) ?? new Notification(title, opts); }
-  catch { new Notification(title, opts); }
+  try {
+    const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+    if (reg) await reg.showNotification(title, opts); else new Notification(title, opts);
+  } catch { try { new Notification(title, opts); } catch { toast(title + ' — ' + body); } }
 }
 function minutesOf(t){ const [h, m] = t.split(':'); return +h * 60 + +m; }
+const CLOUD = !!(window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url && window.SUPABASE_CONFIG.anonKey);
 function checkReminders(){
+  if (CLOUD && !Sync.active) return;          // en attente de connexion : on ne sait pas encore qui utilise le téléphone
+  if (Sync.readOnly){ Sync.viewerAlerts(); return; }
   const now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), today = dayKey(now);
   const sent = load(LS_NOTIFIED, {});
   if (sent.day !== today){ sent.day = today; sent.keys = []; }
@@ -703,5 +794,7 @@ function handleHash(){
 fillSettings(); render(); checkReminders(); handleHash();
 window.addEventListener('hashchange', handleHash);
 </script>
+<script src="vendor/supabase.js"></script>
+<script src="cloud.js"></script>
 </body>
 </html>
