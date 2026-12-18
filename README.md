@@ -9,6 +9,11 @@ historique, export pour le médecin — avec comptes et partage en famille (Supa
 - Fonctionne hors ligne : les saisies sont envoyées dès que le réseau revient.
 - Sans configuration Supabase, l'application reste 100 % locale (données sur le téléphone).
 
+## Démo
+
+- **Démo interactive** (données fictives, sans compte) : https://mehdijniyah.github.io/suivi-diabete/?demo
+- **Vidéo** (1 min 14) : https://mehdijniyah.github.io/suivi-diabete/demo/demo.mp4
+
 ## Mise en route de Supabase (une seule fois, ~10 min)
 
 1. Créer un compte gratuit sur https://supabase.com puis **New project**
@@ -31,6 +36,7 @@ Astuce : les emails de confirmation de Supabase sont en anglais par défaut ; on
 | Fichier | Rôle |
 |---|---|
 | `index.html` | L'application (écrans, saisies, graphiques, rappels) |
+| `demo.js` | Mode démo (`?demo`) : données fictives isolées des vraies données |
 | `cloud.js` | Connexion, carnet partagé, synchronisation hors ligne, alertes des proches |
 | `config.js` | Adresse et clé publique du projet Supabase |
 | `supabase/schema.sql` | Tables, règles de sécurité (RLS) et fonctions d'invitation |

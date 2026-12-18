@@ -137,6 +137,11 @@
       </form>
       <button type="button" class="linkbtn" id="a-forgot">Mot de passe oublié ?</button>
     </div>
+    <div class="card">
+      <h2>Découvrir l'application</h2>
+      <p class="muted">Essayez-la avec des données fictives, sans créer de compte.</p>
+      <button type="button" class="ghost big" id="a-demo">👀 Essayer la démo</button>
+    </div>
   </section>
 
   <section class="view" id="v-setup" aria-label="Première configuration">
@@ -799,6 +804,7 @@ fillSettings(); render(); checkReminders(); handleHash();
 window.addEventListener('hashchange', handleHash);
 </script>
 <script src="vendor/supabase.js"></script>
+<script src="demo.js"></script>
 <script src="cloud.js"></script>
 </body>
 </html>
