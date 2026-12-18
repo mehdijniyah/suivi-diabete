@@ -205,6 +205,9 @@
     if (!confirm('Se déconnecter ? Les données restent enregistrées dans votre compte en ligne.')) return;
     const pend = entries.some(e => e.pending) || load(K.dels(st.pid), []).length;
     if (pend && !confirm('Certaines mesures ne sont pas encore envoyées (pas de connexion). Si vous vous déconnectez maintenant, elles seront perdues. Continuer ?')) return;
+    await signOutAndClear();
+  }
+  async function signOutAndClear() {
     if (st.channel) { sb.removeChannel(st.channel); st.channel = null; }
     await dropPush();
     await sb.auth.signOut().catch(() => {});
@@ -217,6 +220,22 @@
     showAuth();
   }
   document.querySelectorAll('[data-logout]').forEach(b => b.onclick = logout);
+
+  // Suppression définitive du compte (exigée par Google Play) : carnet, mesures, proches, alertes
+  async function deleteAccount() {
+    const owner = st.role === 'owner';
+    if (!confirm(owner
+      ? 'Supprimer définitivement votre compte ? Votre carnet, toutes vos mesures et injections seront effacés, et vos proches ne pourront plus le suivre. Cette action est irréversible.'
+      : 'Supprimer définitivement votre compte ? Vous ne suivrez plus aucun carnet. Cette action est irréversible.')) return;
+    if (!confirm('Dernière confirmation : tout effacer maintenant ?')) return;
+    await dropPush();
+    const { error } = await sb.rpc('delete_my_account');
+    if (error) return toast(frError(error));
+    await signOutAndClear();
+    toast('Compte supprimé');
+  }
+  const delBtn = document.getElementById('btn-delete-account');
+  if (delBtn) delBtn.onclick = deleteAccount;
   document.querySelector('nav [data-view=settings]').addEventListener('click', () => { if (st.pid) renderAccount(); });
 
   sb.auth.onAuthStateChange((event) => {
@@ -402,11 +421,12 @@
       if (sub && !sameKey(sub.options && sub.options.applicationServerKey, VAPID)) { await sub.unsubscribe(); sub = null; }
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
       const j = sub.toJSON();
-      const mark = st.user.id + ' ' + j.endpoint;
-      const { error } = await sb.rpc('save_push_subscription', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent });
+      const lang = window.I18N ? I18N.lang : 'fr';
+      const mark = st.user.id + ' ' + j.endpoint + ' ' + lang;
+      const { error } = await sb.rpc('save_push_subscription', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent, p_lang: lang });
       if (error) {
         // Hors ligne : si ce téléphone était déjà enregistré pour ce compte, le serveur continue d'envoyer
-        if (load(LS_PUSH, '') !== mark) throw error;
+        if (!String(load(LS_PUSH, '')).startsWith(st.user.id + ' ' + j.endpoint)) throw error;
       } else save(LS_PUSH, mark);
       Sync.pushActive = true;
     } catch (err) {
@@ -444,6 +464,7 @@
     el.innerHTML = t ? `<div class="alert ${cls}">${esc(t)}</div>` : '';
   }
   Sync.permissionChanged = () => { if (st.pid) ensurePush(); };
+  Sync.langChanged = () => { if (st.pid && Sync.pushActive) ensurePush(); };
 
   /* ---------------- Carte « Mon compte » ---------------- */
   async function renderAccount() {

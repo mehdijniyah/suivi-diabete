@@ -20,7 +20,7 @@ const appServer = await webpush.ApplicationServer.new({
 
 type Alert = {
   endpoint: string; p256dh: string; auth: string; title: string; body: string; tag: string; action: string;
-  pid: string; lday_out: Date | string | null; aud: string;
+  pid: string; lday_out: Date | string | null; aud: string; lang: string;
 };
 
 const enc = new TextEncoder();
@@ -37,7 +37,7 @@ async function getTokenKey(): Promise<CryptoKey> {
   tokenKey = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
   return tokenKey;
 }
-type Claims = { p: string; d: string; k: "ins" | "gly"; x: number };
+type Claims = { p: string; d: string; k: "ins" | "gly"; x: number; l?: string };
 async function makeToken(c: Claims): Promise<string> {
   const body = b64url(enc.encode(JSON.stringify(c)));
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await getTokenKey(), enc.encode(body)));
@@ -56,6 +56,34 @@ async function readToken(t: unknown): Promise<Claims | null> {
   } catch { return null; }
 }
 
+// Textes des réponses, en français et en darija (l = "ary")
+const T = {
+  fr: {
+    expTitle: "Rappel expiré", expMsg: "Ouvrez Îlot pour noter.",
+    okTitle: "Injection enregistrée ✓",
+    ok: (d: string, ins: string, t: string) => `${d} unités${ins ? " de " + ins : ""} à ${t}. C'est noté, merci !`,
+    dejaTitle: "Injection déjà notée", deja: "Une injection est déjà enregistrée aujourd'hui. Rien n'a été ajouté.",
+    noDoseTitle: "Dose habituelle inconnue", noDose: "Ouvrez Îlot pour noter votre injection.",
+    snooze: "D'accord, je vous le rappelle dans 15 minutes",
+    tropTitle: "Pensez à le faire maintenant", trop: "Le rappel a déjà été repoussé plusieurs fois aujourd'hui.",
+    done: "C'est fait", later: "Dans 15 min", gly: "Noter ma glycémie",
+  },
+  ary: {
+    expTitle: "التذكير سالا", expMsg: "حلّو Îlot باش تسجلو.",
+    okTitle: "الإبرة تسجلات ✓",
+    ok: (d: string, ins: string, t: string) => {
+      const n = parseFloat(d.replace(",", "."));
+      return `${d} ${n >= 3 && n <= 10 ? "وحدات" : "وحدة"}${ins ? " ديال " + ins : ""} مع ${t}. تسجلات، شكراً!`;
+    },
+    dejaTitle: "الإبرة مسجلة من قبل", deja: "كاينة إبرة مسجلة اليوم. ما تزاد والو.",
+    noDoseTitle: "الدوز العادي ما معروفش", noDose: "حلّو Îlot باش تسجلو الإبرة.",
+    snooze: "واخا، غادي نفكركم من بعد 15 دقيقة",
+    tropTitle: "ديروها دابا", trop: "التذكير تأخر بزاف ديال المرات اليوم.",
+    done: "تدارت", later: "من بعد 15 دقيقة", gly: "سجّل السكر",
+  },
+};
+const tx = (l?: string) => l === "ary" ? T.ary : T.fr;
+
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "content-type" };
 const reply = (o: Record<string, unknown>, status = 200) => Response.json(o, { status, headers: CORS });
 
@@ -66,24 +94,23 @@ async function handleAction(req: Request): Promise<Response> {
   try { input = JSON.parse(await req.text()); } catch { /* corps invalide */ }
   const c = await readToken(input.token);
   if (!c) return reply({ title: "Rappel expiré", message: "Ouvrez Îlot pour noter.", open: true }, 403);
+  const L = tx(c.l);
 
   if (input.action === "done" && c.k === "ins") {
     const [{ r }] = await sql`select public.confirm_injection(${c.p}::uuid, ${c.d}::date) as r`;
     switch (r.status) {
-      case "ok": return reply({ status: "ok", title: "Injection enregistrée ✓",
-        message: `${String(r.dose).replace(".0", "").replace(".", ",")} unités${r.insulin ? " de " + r.insulin : ""} à ${r.time}. C'est noté, merci !` });
-      case "deja": return reply({ status: "deja", title: "Injection déjà notée",
-        message: "Une injection est déjà enregistrée aujourd'hui. Rien n'a été ajouté." });
-      case "sans-dose": return reply({ status: r.status, title: "Dose habituelle inconnue",
-        message: "Ouvrez Îlot pour noter votre injection.", open: true });
-      default: return reply({ status: r.status, title: "Rappel expiré", message: "Ouvrez Îlot pour noter.", open: true });
+      case "ok": return reply({ status: "ok", title: L.okTitle,
+        message: L.ok(String(r.dose).replace(".0", "").replace(".", ","), r.insulin ?? "", r.time) });
+      case "deja": return reply({ status: "deja", title: L.dejaTitle, message: L.deja });
+      case "sans-dose": return reply({ status: r.status, title: L.noDoseTitle, message: L.noDose, open: true });
+      default: return reply({ status: r.status, title: L.expTitle, message: L.expMsg, open: true });
     }
   }
   if (input.action === "snooze") {
     const [{ r }] = await sql`select public.snooze_alert(${c.p}::uuid, ${c.k}, ${c.d}::date) as r`;
-    if (r.status === "ok") return reply({ status: "ok", title: "D'accord, je vous le rappelle dans 15 minutes", message: "", quiet: true });
-    if (r.status === "trop") return reply({ status: "trop", title: "Pensez à le faire maintenant", message: "Le rappel a déjà été repoussé plusieurs fois aujourd'hui.", open: true });
-    return reply({ status: r.status, title: "Rappel expiré", message: "Ouvrez Îlot pour noter.", open: true });
+    if (r.status === "ok") return reply({ status: "ok", title: L.snooze, message: "", quiet: true });
+    if (r.status === "trop") return reply({ status: "trop", title: L.tropTitle, message: L.trop, open: true });
+    return reply({ status: r.status, title: L.expTitle, message: L.expMsg, open: true });
   }
   return reply({ erreur: "action inconnue" }, 400);
 }
@@ -108,14 +135,15 @@ Deno.serve(async (req) => {
   let sent = 0, gone = 0, failed = 0;
 
   await Promise.all(rows.map(async (a) => {
-    const msg: Record<string, unknown> = { title: a.title, body: a.body, tag: a.tag, action: a.action };
+    const msg: Record<string, unknown> = { title: a.title, body: a.body, tag: a.tag, action: a.action, lang: a.lang === "ary" ? "ary" : "fr" };
     // Boutons pour la personne suivie (affichés aussi sur la montre connectée)
     if (a.aud === "owner" && (a.action === "ins" || a.action === "gly") && a.pid && a.lday_out) {
-      msg.token = await makeToken({ p: a.pid, d: isoDay(a.lday_out), k: a.action, x: Date.now() + 20 * 3600e3 });
+      msg.token = await makeToken({ p: a.pid, d: isoDay(a.lday_out), k: a.action, x: Date.now() + 20 * 3600e3, l: msg.lang as string });
+      const L = tx(a.lang);
       msg.api = (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/alertes/action";
       msg.actions = a.action === "ins"
-        ? [{ action: "done", title: "C'est fait" }, { action: "snooze", title: "Dans 15 min" }]
-        : [{ action: "gly", title: "Noter ma glycémie" }, { action: "snooze", title: "Dans 15 min" }];
+        ? [{ action: "done", title: L.done }, { action: "snooze", title: L.later }]
+        : [{ action: "gly", title: L.gly }, { action: "snooze", title: L.later }];
     }
     const payload = JSON.stringify(msg);
     try {

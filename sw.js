@@ -1,7 +1,7 @@
 /* Service worker : l'application fonctionne hors ligne.
    Réseau d'abord (pour toujours avoir la dernière version), cache en secours. */
-const CACHE = 'ilot-v8';
-const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './cloud.js', './demo.js', './vendor/supabase.js', './icon-192.png', './badge-96.png'];
+const CACHE = 'ilot-v9';
+const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './i18n.js', './cloud.js', './demo.js', './vendor/supabase.js', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
@@ -31,7 +31,7 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   const opts = {
     ...ICON, body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, requireInteraction: true,
-    vibrate: [300, 150, 300], data: { action: d.action || '', token: d.token || '', api: d.api || '' },
+    vibrate: [300, 150, 300], data: { action: d.action || '', token: d.token || '', api: d.api || '', lang: d.lang || 'fr' },
   };
   // Boutons « C'est fait » / « Dans 15 min » (Android et montres connectées)
   if (d.token && d.api && Array.isArray(d.actions)) opts.actions = d.actions.slice(0, 2);
@@ -54,7 +54,9 @@ async function quickAction(act, data){
     const res = await fetch(data.api, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: data.token, action: act }) });
     r = await res.json();
   } catch {
-    r = { title: 'Pas de connexion internet', message: kind === 'ins' ? 'Rien n\'a été enregistré. Touchez ici pour noter l\'injection.' : 'Touchez ici pour ouvrir Îlot.', open: true };
+    r = data.lang === 'ary'
+      ? { title: 'ما كاينش الأنترنيت', message: kind === 'ins' ? 'ما تسجل والو. ضغطو هنا باش تسجلو الإبرة.' : 'ضغطو هنا باش تحلّو Îlot.', open: true }
+      : { title: 'Pas de connexion internet', message: kind === 'ins' ? 'Rien n\'a été enregistré. Touchez ici pour noter l\'injection.' : 'Touchez ici pour ouvrir Îlot.', open: true };
   }
   const notifyClients = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     .then(list => list.forEach(c => c.postMessage({ type: 'ilot-refresh' })));

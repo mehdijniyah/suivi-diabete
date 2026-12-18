@@ -49,6 +49,7 @@ Astuce : les emails de confirmation de Supabase sont en anglais par défaut ; on
 | `supabase/schema.sql` | Tables, règles de sécurité (RLS) et fonctions d'invitation |
 | `sw.js` | Fonctionnement hors ligne et notifications |
 | `supabase/push.sql`, `supabase/cron.sql`, `supabase/functions/alertes/` | Alertes envoyées par le serveur, même application fermée |
+| `supabase/account.sql` | Suppression du compte depuis l'application (Réglages → Supprimer mon compte) |
 | `icon.svg`, `icon-*.png`, `badge-96.png` | Logo et icônes de l'application |
 | `vendor/supabase.js` | Bibliothèque Supabase JS (v2.120.1) |
 

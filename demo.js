@@ -69,6 +69,7 @@
       display:grid;place-items:center;transform:scale(.4) translateY(80px);opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.2,.9,.3,1.2),opacity .3s}
     #fake-watch.show{transform:none;opacity:1;pointer-events:auto}
     #fake-watch::before{content:"Montre";position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-size:.7rem;font-weight:700;color:#fff;background:#0b6b6b;padding:2px 8px;border-radius:99px}
+    [dir=rtl] #fake-watch::before{content:"المكانة"}
     #fake-watch .face{width:132px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
     #fake-watch img{width:22px;height:22px;border-radius:6px}
     #fake-watch .t{font-size:.72rem;font-weight:700;line-height:1.2}

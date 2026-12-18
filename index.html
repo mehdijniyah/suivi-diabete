@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#f5f8f7">
 <link rel="manifest" href="manifest.json">
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -155,6 +156,18 @@
   .seg{display:flex;gap:6px;background:var(--bg);padding:4px;border-radius:14px;border:1px solid var(--line)}
   .seg button{flex:1;min-width:0;background:transparent;color:var(--muted);min-height:44px;padding:8px 6px;font-size:.95rem;border-radius:10px}
   .seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .lang-seg{max-width:280px;margin:16px auto 0}
+  .danger-link{color:var(--bad)!important;font-size:.9rem}
+  .lang-seg button{font-weight:650}
+  /* Darija : écriture de droite à gauche */
+  [dir=rtl] body{font-size:19px;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Geeza Pro",Tahoma,sans-serif}
+  [dir=rtl] .entry,[dir=rtl] .choice{text-align:right}
+  [dir=rtl] .when .linkbtn{margin-left:0;margin-right:auto}
+  [dir=rtl] .entry .chev,[dir=rtl] .flip-rtl{transform:scaleX(-1)}
+  [dir=rtl] .when-tag{letter-spacing:0}
+  [dir=rtl] input[type=email],[dir=rtl] input[type=password],[dir=rtl] input[inputmode=decimal],[dir=rtl] #j-code,[dir=rtl] .code,[dir=rtl] #chart{direction:ltr}
+  [dir=rtl] input[type=email],[dir=rtl] input[type=password]{text-align:right}
+  [dir=rtl] .video-close{right:auto;left:-8px}
   .chips{display:flex;gap:8px;flex-wrap:wrap}
   .chips button{min-height:44px;padding:8px 14px;background:var(--card);color:var(--ink);border:1.5px solid var(--line-strong);font-weight:550;font-size:.95rem}
   .chips button[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
@@ -237,6 +250,10 @@
   <svg role="img" aria-label="Logo Îlot"><use href="#logo"/></svg>
   <p class="wordmark">Îlot</p>
   <p class="tagline">Prendre soin, ensemble</p>
+  <div class="seg lang-seg" role="group" aria-label="Langue" data-no-i18n>
+    <button type="button" data-lang="fr" aria-pressed="true" lang="fr">Français</button>
+    <button type="button" data-lang="ary" aria-pressed="false" lang="ar">الدارجة</button>
+  </div>
 </div>
 
 <header>
@@ -411,9 +428,15 @@
       </div>
       <button class="ghost big viewer-only" id="btn-leave">Ne plus suivre ce carnet</button>
       <button class="ghost big small" data-logout><svg class="ic"><use href="#i-logout"/></svg>Se déconnecter</button>
+      <div style="text-align:center"><button type="button" class="linkbtn danger-link" id="btn-delete-account">Supprimer mon compte</button></div>
     </div>
     <div class="card">
       <h2><svg class="ic"><use href="#i-user"/></svg>Profil</h2>
+      <label data-no-i18n>Langue · <span lang="ar">اللغة</span></label>
+      <div class="seg" role="group" aria-label="Langue" data-no-i18n>
+        <button type="button" data-lang="fr" aria-pressed="true" lang="fr">Français</button>
+        <button type="button" data-lang="ary" aria-pressed="false" lang="ar">الدارجة</button>
+      </div>
       <label for="s-name">Prénom</label>
       <input id="s-name" autocomplete="given-name" placeholder="ex. Fatima">
       <label for="s-unit">Unité de glycémie</label>
@@ -457,6 +480,7 @@
       </div>
     </div>
     <p class="disclaimer">Îlot aide au suivi et ne remplace pas l'avis médical. Ne modifiez jamais votre dose d'insuline sans l'accord de votre médecin.</p>
+    <p class="disclaimer" style="padding-top:0"><a href="privacy.html" style="color:inherit">Politique de confidentialité</a></p>
   </section>
 
   <div id="print-area"></div>
@@ -571,8 +595,9 @@ const Sync = { active:false, readOnly:false, pushActive:false, added(){}, delete
 const pad = n => String(n).padStart(2, '0');
 const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const fmtDate = d => d.toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' });
-const fmtShort = d => d.toLocaleDateString('fr-FR', { day:'numeric', month:'short' });
+const LOC = () => window.I18N ? I18N.loc() : 'fr-FR';
+const fmtDate = d => d.toLocaleDateString(LOC(), { weekday:'long', day:'numeric', month:'long' });
+const fmtShort = d => d.toLocaleDateString(LOC(), { day:'numeric', month:'short' });
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -997,6 +1022,7 @@ $('#btn-notif').onclick = async () => { await Notification.requestPermission(); 
 $('#btn-notif-test').onclick = () => notify('🔔 Test', 'Les rappels fonctionnent !', '', true);
 
 async function notify(title, body, action, force){
+  if (window.I18N){ title = I18N.t(title); body = I18N.t(body); }
   if (!('Notification' in window) || Notification.permission !== 'granted'){ if (force) toast('Activez d\'abord les notifications'); return; }
   const opts = { body, icon:'icon-192.png', badge:'badge-96.png', tag: action || 'test', renotify:true, requireInteraction:true, vibrate:[300, 150, 300], data:{ action } };
   try {
@@ -1047,6 +1073,8 @@ function handleHash(){
 }
 fillSettings(); render(); checkReminders(); handleHash();
 window.addEventListener('hashchange', handleHash);
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => window.I18N && I18N.set(b.dataset.lang));
+document.addEventListener('ilot-lang', () => { render(); if (window.Sync && Sync.langChanged) Sync.langChanged(); });
 </script>
 <script src="vendor/supabase.js"></script>
 <script src="demo.js"></script>

@@ -1,17 +1,101 @@
 {
+  "id": "./index.html",
   "name": "Îlot — suivi du diabète",
   "short_name": "Îlot",
-  "description": "Glycémie du matin, insuline du soir, rappels, et la famille prévenue en cas de besoin.",
+  "description": "Suivi du diabète au quotidien : glycémie du matin, insuline du soir, rappels même téléphone fermé, et la famille prévenue en cas d'oubli ou d'hypoglycémie. En français et en darija.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f5f8f7",
   "theme_color": "#f5f8f7",
   "lang": "fr",
+  "dir": "auto",
+  "categories": [
+    "health",
+    "medical",
+    "lifestyle"
+  ],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Noter ma glycémie",
+      "short_name": "Glycémie",
+      "url": "./index.html#gly",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "J'ai fait mon injection",
+      "short_name": "Injection",
+      "url": "./index.html#ins",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/fr-1.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Aujourd'hui : glycémie et insuline"
+    },
+    {
+      "src": "screenshots/fr-2.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Noter une mesure en deux gestes"
+    },
+    {
+      "src": "screenshots/fr-3.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Historique et courbe"
+    },
+    {
+      "src": "screenshots/ary-1.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "بالدارجة"
+    }
   ]
 }
