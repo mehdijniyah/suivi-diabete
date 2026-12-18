@@ -1,6 +1,6 @@
 /* Service worker : l'application fonctionne hors ligne.
    Réseau d'abord (pour toujours avoir la dernière version), cache en secours. */
-const CACHE = 'ilot-v7';
+const CACHE = 'ilot-v8';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './cloud.js', './demo.js', './vendor/supabase.js', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', e => {
@@ -15,6 +15,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   // On ne touche qu'aux fichiers de l'application (pas aux appels Supabase)
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // La vidéo est lue en streaming par le navigateur, sans passer par le cache
+  if (req.headers.has('range') || /\.mp4$/.test(new URL(req.url).pathname)) return;
   e.respondWith(
     fetch(req).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }

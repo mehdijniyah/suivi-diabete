@@ -188,6 +188,10 @@
   .code{font:700 2.2rem/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em;text-align:center;background:var(--brand-soft);color:var(--brand-ink);border-radius:14px;padding:14px;margin:12px 0}
   #print-area table{width:100%;border-collapse:collapse;font-size:12px}
   #print-area th,#print-area td{border:1px solid #999;padding:4px 6px;text-align:left}
+  dialog.video-dlg{margin:auto;width:auto;max-width:min(420px,94vw);max-height:none;border-radius:22px;background:#000;overflow:visible;padding:0}
+  dialog.video-dlg[open]{display:block}
+  dialog.video-dlg video{display:block;width:min(420px,94vw);max-height:86dvh;border-radius:22px;background:#000}
+  .video-close{position:absolute;top:-14px;right:-8px;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:#fff;color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.3)}
   @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
 </style>
 </head>
@@ -225,6 +229,7 @@
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
   <symbol id="i-steth" viewBox="0 0 24 24"><path d="M5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 12 0V4a2 2 0 0 0-2-2h-1"/><path d="M8 15v1a6 6 0 0 0 12 0v-4"/><circle cx="20" cy="10" r="2"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
 </svg>
 
@@ -277,8 +282,9 @@
     </div>
     <div class="card">
       <h2><svg class="ic"><use href="#i-play"/></svg>Découvrir Îlot</h2>
-      <p class="muted" style="margin:0">Essayez l'application avec des données fictives, sans créer de compte.</p>
-      <button type="button" class="ghost big" id="a-demo"><svg class="ic"><use href="#i-eye"/></svg>Essayer la démo</button>
+      <p class="muted" style="margin:0">Regardez la vidéo, ou essayez l'application avec des données fictives, sans créer de compte.</p>
+      <button type="button" class="secondary big" data-video><svg class="ic"><use href="#i-play"/></svg>Voir la vidéo <span style="font-weight:500;opacity:.8">· 1 min</span></button>
+      <button type="button" class="ghost big small" id="a-demo"><svg class="ic"><use href="#i-eye"/></svg>Essayer la démo</button>
     </div>
   </section>
 
@@ -442,6 +448,14 @@
       </div>
       <input type="file" id="file-restore" accept="application/json" hidden>
     </div>
+    <div class="card">
+      <h2><svg class="ic"><use href="#i-play"/></svg>Découvrir Îlot</h2>
+      <p class="muted" style="margin:0">Une minute pour voir tout ce que fait l'application, à montrer aussi à vos proches.</p>
+      <div class="row">
+        <button class="secondary" data-video><svg class="ic"><use href="#i-play"/></svg>Vidéo</button>
+        <button class="ghost" id="btn-demo"><svg class="ic"><use href="#i-eye"/></svg>Démo</button>
+      </div>
+    </div>
     <p class="disclaimer">Îlot aide au suivi et ne remplace pas l'avis médical. Ne modifiez jamais votre dose d'insuline sans l'accord de votre médecin.</p>
   </section>
 
@@ -525,6 +539,12 @@
       <button type="submit" class="ins">Enregistrer</button>
     </div>
   </form>
+</dialog>
+
+<!-- Vidéo de présentation -->
+<dialog id="d-video" class="video-dlg" aria-label="Vidéo de présentation d'Îlot">
+  <video id="video" controls playsinline preload="none" poster="demo/poster.jpg"></video>
+  <button type="button" class="video-close" data-close aria-label="Fermer la vidéo"><svg class="ic"><use href="#i-x"/></svg></button>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -753,6 +773,17 @@ function removeEntry(id, dlg){
 /* ============ Saisies ============ */
 function openDialog(d){ d.showModal(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+/* ============ Vidéo de présentation ============ */
+document.querySelectorAll('[data-video]').forEach(b => b.onclick = () => {
+  const v = $('#video');
+  if (!v.getAttribute('src')) v.src = 'demo/demo.mp4';
+  openDialog($('#d-video'));
+  v.currentTime = 0; v.play().catch(() => {});
+});
+$('#d-video').addEventListener('close', () => $('#video').pause());
+$('#d-video').addEventListener('click', e => { if (e.target === e.currentTarget) $('#d-video').close(); });
+$('#btn-demo').onclick = () => { location.href = location.pathname + '?demo'; };
 
 function setCtx(v){
   $('#g-ctx').value = v;

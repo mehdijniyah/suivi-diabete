@@ -62,6 +62,20 @@
     #fake-notif .t{font-weight:700;font-size:.95rem}
     #fake-notif .b{font-size:.92rem;color:#3a4440}
     #fake-notif .w{font-size:.75rem;color:#6b7470;margin-bottom:2px;display:flex;justify-content:space-between;gap:8px}
+    #fake-notif .acts{display:flex;gap:8px;margin-top:8px}
+    #fake-notif .acts button{flex:1;min-height:36px;padding:4px 8px;font-size:.85rem;border-radius:10px;background:#e3f2ef;color:#085757}
+    #fake-watch{position:fixed;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:61;width:178px;height:178px;border-radius:50%;
+      background:#0d0f0f;border:9px solid #3a3f3f;box-shadow:0 12px 30px rgba(0,0,0,.35),inset 0 0 0 2px #000;color:#fff;
+      display:grid;place-items:center;transform:scale(.4) translateY(80px);opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.2,.9,.3,1.2),opacity .3s}
+    #fake-watch.show{transform:none;opacity:1;pointer-events:auto}
+    #fake-watch::before{content:"Montre";position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-size:.7rem;font-weight:700;color:#fff;background:#0b6b6b;padding:2px 8px;border-radius:99px}
+    #fake-watch .face{width:132px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+    #fake-watch img{width:22px;height:22px;border-radius:6px}
+    #fake-watch .t{font-size:.72rem;font-weight:700;line-height:1.2}
+    #fake-watch .b{font-size:.64rem;opacity:.8;line-height:1.25;max-height:3.8em;overflow:hidden}
+    #fake-watch .acts{display:flex;flex-direction:column;gap:4px;width:100%}
+    #fake-watch .acts button{min-height:26px;padding:2px 6px;font-size:.68rem;border-radius:99px;background:#2a9d8f;color:#fff;font-weight:700}
+    #fake-watch .acts button+button{background:#3a3f3f}
   `;
   document.head.appendChild(css);
   const bar = document.createElement('div');
@@ -78,14 +92,40 @@
   notif.id = 'fake-notif'; notif.setAttribute('role', 'alert');
   document.body.appendChild(notif);
 
-  // 4. Fausse notification (comme sur un téléphone)
+  // 4. Fausse notification (comme sur un téléphone), recopiée sur une fausse montre
+  const watch = document.createElement('div');
+  watch.id = 'fake-watch'; watch.setAttribute('aria-label', 'Montre connectée');
+  document.body.appendChild(watch);
   let hideT;
+  const hideNotif = () => { notif.classList.remove('show'); watch.classList.remove('show'); };
   function fakeNotif(title, body, where, action) {
+    // Boutons comme sur Android et les montres (pour la personne suivie)
+    const btns = !Sync.readOnly && !where && action === 'ins' ? [['done', 'C\'est fait'], ['snooze', 'Dans 15 min']]
+               : !Sync.readOnly && !where && action === 'gly' ? [['gly', 'Noter ma glycémie'], ['snooze', 'Dans 15 min']] : [];
+    const bh = btns.map(([a, t]) => `<button type="button" data-q="${a}">${t}</button>`).join('');
     notif.innerHTML = `<img src="icon-192.png" alt=""><div style="flex:1"><div class="w"><span>ÎLOT${where ? ' · ' + esc(where) : ''}</span><span>maintenant</span></div>
-      <div class="t">${esc(title)}</div><div class="b">${esc(body)}</div></div>`;
-    notif.onclick = () => { notif.classList.remove('show'); if (action === 'gly') openGly(); if (action === 'ins') openIns(); };
-    notif.classList.remove('show'); void notif.offsetWidth; notif.classList.add('show');
-    clearTimeout(hideT); hideT = setTimeout(() => notif.classList.remove('show'), 6000);
+      <div class="t">${esc(title)}</div><div class="b">${esc(body)}</div>${bh ? `<div class="acts">${bh}</div>` : ''}</div>`;
+    watch.innerHTML = `<div class="face"><img src="icon-192.png" alt=""><div class="t">${esc(title.replace(/^[^\p{L}\d]+/u, ''))}</div>${bh ? `<div class="acts">${bh}</div>` : `<div class="b">${esc(body)}</div>`}</div>`;
+    const onQ = e => {
+      const q = e.target.closest('[data-q]');
+      hideNotif();
+      if (q) return quick(q.dataset.q);
+      if (action === 'gly') openGly(); if (action === 'ins') openIns();
+    };
+    notif.onclick = onQ; watch.onclick = e => { if (e.target.closest('[data-q]')) onQ(e); };
+    watch.classList.remove('show');
+    for (const el of where ? [notif] : [notif, watch]) { el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+    clearTimeout(hideT); hideT = setTimeout(hideNotif, bh ? 9000 : 6000);
+  }
+  // Ce que font les boutons (sans ouvrir l'application)
+  function quick(q) {
+    if (q === 'gly') return openGly();
+    if (q === 'snooze') return setTimeout(() => fakeNotif('D\'accord, rappel dans 15 minutes', 'Je vous le redemande tout à l\'heure.', '', ''), 500);
+    const today = byDay('insulin')[0];
+    if (today) return setTimeout(() => fakeNotif('Injection déjà notée', 'Une injection est déjà enregistrée aujourd\'hui. Rien n\'a été ajouté.', '', ''), 500);
+    const e = { id: 'demo-n' + Date.now(), type: 'insulin', ts: Date.now(), dose: settings.dose, name: settings.insulin, site: '', note: 'Noté depuis la notification' };
+    entries.push(e); persist(); render();
+    setTimeout(() => fakeNotif('Injection enregistrée ✓', `${String(settings.dose).replace('.', ',')} unités de ${settings.insulin} à ${hhmm(new Date())}. C'est noté, merci !`, '', ''), 500);
   }
   window.demoNotif = fakeNotif;
 
