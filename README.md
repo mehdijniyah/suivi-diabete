@@ -16,8 +16,8 @@ historique, export pour le médecin — avec comptes et partage en famille (Supa
 
 ## Démo
 
-- **Démo interactive** (données fictives, sans compte) : https://mehdijniyah.github.io/suivi-diabete/?demo
-- **Vidéo** (1 min 14) : https://mehdijniyah.github.io/suivi-diabete/demo/demo.mp4
+- **Démo interactive** (données fictives, sans compte) : https://ilot-sante.netlify.app/?demo
+- **Vidéo** (1 min 22, avec voix off) : https://ilot-sante.netlify.app/demo/demo.mp4
 
 ## Mise en route de Supabase (une seule fois, ~10 min)
 
@@ -25,8 +25,10 @@ historique, export pour le médecin — avec comptes et partage en famille (Supa
    (région conseillée : *Europe (Frankfurt / Paris)*, noter le mot de passe de la base).
 2. **SQL Editor → New query** : coller tout le contenu de `supabase/schema.sql`, puis **Run**.
 3. **Authentication → URL Configuration** :
-   - *Site URL* : `https://mehdijniyah.github.io/suivi-diabete/`
+   - *Site URL* : `https://ilot-sante.netlify.app/` (et `https://ilot-sante.netlify.app/**` dans les Redirect URLs)
    - *Redirect URLs* : ajouter la même adresse.
+
+Le site est hébergé sur Netlify (gratuit) : chaque envoi sur la branche `main` le met à jour.
 4. **Project Settings → API** (ou bouton **Connect**) : copier *Project URL* et la clé
    *anon / publishable* dans `config.js`.
    Cette clé est prévue pour être publique ; les données sont protégées par les règles RLS du schéma.

@@ -14,7 +14,7 @@ import * as webpush from "jsr:@negrel/webpush@0.5.0";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2 });
 const vapidKeys = await webpush.importVapidKeys(JSON.parse(Deno.env.get("VAPID_KEYS")!), { extractable: false });
 const appServer = await webpush.ApplicationServer.new({
-  contactInformation: Deno.env.get("VAPID_CONTACT") ?? "https://mehdijniyah.github.io/suivi-diabete/",
+  contactInformation: Deno.env.get("VAPID_CONTACT") ?? "https://ilot-sante.netlify.app/",
   vapidKeys,
 });
 
