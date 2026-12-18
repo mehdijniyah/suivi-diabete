@@ -3,85 +3,180 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mon Suivi Diabète</title>
-<meta name="theme-color" content="#1f6f5c">
+<title>Îlot — suivi du diabète</title>
+<meta name="description" content="Îlot — le suivi du diabète au quotidien : glycémie, insuline, rappels, et la famille prévenue en cas de besoin.">
+<meta name="theme-color" content="#f5f8f7">
 <link rel="manifest" href="manifest.json">
 <script src="config.js"></script>
 <link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Îlot">
 <style>
   :root{
-    --bg:#f6f4ef; --card:#fff; --ink:#1d2421; --muted:#5d6763; --line:#e4e0d6;
-    --brand:#1f6f5c; --brand-soft:#e3f1ec; --ok:#2e7d4f; --ok-soft:#e5f4ea;
-    --warn:#a35c00; --warn-soft:#fff1dc; --bad:#b3261e; --bad-soft:#fde7e5;
-    --radius:18px;
+    --bg:#f5f8f7; --card:#fff; --ink:#1d2a29; --muted:#566563; --line:#e2eae8; --line-strong:#cbd8d5;
+    --brand:#0b6b6b; --brand-ink:#085757; --brand-soft:#e3f2ef; --gold:#f2c46b;
+    --ins:#3b5694; --ins-soft:#e9eef8;
+    --ok:#2b6e47; --ok-soft:#e6f3ea; --warn:#8f4f00; --warn-soft:#fdf0dc; --bad:#b3261e; --bad-soft:#fde7e5;
+    --radius:20px; --shadow:0 1px 2px rgba(10,50,50,.05),0 4px 14px rgba(10,50,50,.05);
   }
   *{box-sizing:border-box}
-  html,body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
-  header{background:var(--brand);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 18px}
-  header h1{margin:0;font-size:1.35rem}
-  header p{margin:4px 0 0;opacity:.85;font-size:.95rem}
-  main{max-width:640px;margin:0 auto;padding:16px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}
-  .card h2{margin:0 0 6px;font-size:1.15rem}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+  .ic{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.25em}
+
+  /* En-tête */
+  header{max-width:640px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 20px 4px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--brand);font-size:1rem;letter-spacing:.01em}
+  .brand svg{width:30px;height:30px;border-radius:8px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip:empty{display:none}
+  header h1{margin:14px 0 0;font-size:1.6rem;line-height:1.2;letter-spacing:-.01em}
+  header p{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+  body.auth-mode header, body.booting header{display:none}
+
+  /* Écran d'accueil (connexion / première configuration) */
+  .hero{display:none;text-align:center;padding:calc(40px + env(safe-area-inset-top)) 20px 8px}
+  body.auth-mode .hero, body.booting .hero{display:block}
+  .hero svg{width:88px;height:88px;border-radius:24px;box-shadow:0 10px 30px rgba(11,107,107,.28)}
+  .hero .wordmark{margin:14px 0 0;font-size:2rem;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+  .hero .tagline{margin:2px 0 0;color:var(--muted)}
+
+  main{max-width:640px;margin:0 auto;padding:12px 16px 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .card h2{margin:0 0 8px;font-size:1.12rem;display:flex;align-items:center;gap:10px}
+  .card h2 .ic{color:var(--brand)}
+  h3.sub{font-size:1rem;margin:20px 0 4px;display:flex;align-items:center;gap:8px}
   .muted{color:var(--muted);font-size:.92rem}
-  .task{display:flex;gap:14px;align-items:center}
-  .task .ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:1.7rem;flex:none;background:var(--brand-soft)}
-  .task.done .ico{background:var(--ok-soft)}
-  .task .body{flex:1}
-  .status{font-weight:600}
-  .done .status{color:var(--ok)}
-  .todo .status{color:var(--warn)}
-  button,.btn{font:inherit;border:0;border-radius:14px;padding:14px 18px;min-height:52px;cursor:pointer;background:var(--brand);color:#fff;font-weight:600}
-  button.secondary{background:var(--brand-soft);color:var(--brand)}
-  button.ghost{background:transparent;color:var(--brand);border:2px solid var(--line)}
+
+  /* Tâches du jour */
+  .task-head{display:flex;gap:14px;align-items:center}
+  .ico{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;flex:none;font-size:26px}
+  .ico.gly{background:var(--brand-soft);color:var(--brand)}
+  .ico.ins{background:var(--ins-soft);color:var(--ins)}
+  .task.done .ico{background:var(--ok-soft);color:var(--ok)}
+  .task .body{flex:1;min-width:0}
+  .task h2{margin:0;font-size:1.05rem;color:var(--muted);font-weight:600}
+  .status{font-weight:700;font-size:1.15rem;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  .todo .status{color:var(--ink)}
+  .task.now{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand),var(--shadow)}
+  .task.now.is-ins{border-color:var(--ins);box-shadow:0 0 0 1px var(--ins),var(--shadow)}
+  .when-tag{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--brand)}
+  .is-ins .when-tag{color:var(--ins)}
+
+  /* Boutons */
+  button,.btn{font:inherit;border:0;border-radius:14px;padding:13px 18px;min-height:52px;cursor:pointer;background:var(--brand);color:#fff;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s,background .15s}
+  button:active{transform:scale(.98)}
+  button.ins{background:var(--ins)}
+  button.secondary{background:var(--brand-soft);color:var(--brand-ink)}
+  button.secondary.ins{background:var(--ins-soft);color:var(--ins)}
+  button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line-strong)}
   button.danger{background:var(--bad-soft);color:var(--bad)}
-  button.big{width:100%;font-size:1.1rem;margin-top:12px}
+  button.big{width:100%;font-size:1.08rem;margin-top:14px}
+  button.small{min-height:44px;padding:8px 14px;font-size:.95rem;font-weight:600}
+  button.big.small{margin-top:12px}
   button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
-  label{display:block;font-weight:600;margin:14px 0 6px}
-  input,select,textarea{font:inherit;width:100%;padding:14px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
-  input.huge{font-size:2rem;text-align:center;font-weight:700;padding:16px}
+  button[hidden]{display:none}
+  .linkbtn{background:none;color:var(--brand-ink);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:8px;font-weight:600}
+
+  /* Formulaires */
+  label,.label{display:block;font-weight:650;margin:16px 0 6px}
+  input,select,textarea{font:inherit;width:100%;padding:13px 14px;border:1.5px solid var(--line-strong);border-radius:12px;background:#fff;color:var(--ink)}
+  input:focus,select:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px var(--brand-soft)}
+  input:disabled,select:disabled{background:var(--bg);color:var(--muted)}
+  input.huge{font-size:2.1rem;text-align:center;font-weight:750;padding:14px;letter-spacing:.02em}
   .row{display:flex;gap:10px}
   .row>*{flex:1;min-width:0}
-  .alert{border-radius:14px;padding:14px 16px;margin:12px 0;font-weight:500}
+
+  /* Messages */
+  .alert{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:13px 15px;margin:12px 0;font-weight:500;font-size:.97rem}
+  .alert .ic{margin-top:2px}
   .alert.ok{background:var(--ok-soft);color:var(--ok)}
   .alert.warn{background:var(--warn-soft);color:var(--warn)}
   .alert.bad{background:var(--bad-soft);color:var(--bad)}
+  .alert:empty{display:none}
+
+  /* Statistiques */
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .stat{background:var(--bg);border-radius:14px;padding:12px;text-align:center}
-  .stat b{display:block;font-size:1.4rem}
-  .stat span{font-size:.8rem;color:var(--muted)}
-  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:10}
-  nav button{flex:1;background:none;color:var(--muted);border-radius:0;padding:10px 4px;font-size:.8rem;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px}
-  nav button .i{font-size:1.5rem}
-  nav button[aria-current="page"]{color:var(--brand)}
+  .stat{background:var(--bg);border-radius:14px;padding:12px 10px;text-align:center}
+  .stat .k{display:block;font-size:.78rem;color:var(--muted);font-weight:600}
+  .stat b{display:block;font-size:1.45rem;line-height:1.25;margin-top:2px}
+  .stat b small{font-size:.75rem;font-weight:600;color:var(--muted)}
+  .stat.bad b{color:var(--bad)}
+  .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:14px;background:var(--bg);border-radius:14px;font-size:.95rem}
+
+  /* Navigation */
+  nav{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:10}
+  nav button{flex:1;max-width:160px;background:none;color:var(--muted);border-radius:0;padding:4px 2px;font-size:.78rem;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:60px}
+  nav button .pillwrap{width:60px;height:32px;border-radius:999px;display:grid;place-items:center;transition:background .2s}
+  nav button .ic{width:24px;height:24px}
+  nav button[aria-current="page"]{color:var(--brand-ink)}
+  nav button[aria-current="page"] .pillwrap{background:var(--brand-soft)}
+  body.auth-mode nav, body.booting nav{display:none}
+
   .view{display:none}
-  .view.active{display:block}
+  .view.active{display:block;animation:fade .18s ease-out}
+  @keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* Journal */
   ul.log{list-style:none;padding:0;margin:0}
-  ul.log li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-  ul.log li:last-child{border-bottom:0}
-  .pill{font-weight:700;padding:4px 10px;border-radius:999px;font-size:.95rem;white-space:nowrap}
-  .pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.ins{background:var(--brand-soft);color:var(--brand)}
-  ul.log .what{flex:1}
-  ul.log .del{background:none;color:var(--muted);min-height:44px;padding:8px 10px}
-  dialog{border:0;border-radius:22px;padding:0;width:min(560px,94vw);max-height:92vh}
-  dialog::backdrop{background:rgba(20,30,25,.45)}
-  dialog form{padding:22px}
-  dialog h2{margin-top:0}
-  .seg{display:flex;gap:8px;flex-wrap:wrap}
-  .seg button{flex:1;background:var(--bg);color:var(--ink);border:2px solid var(--line);min-width:120px}
-  .seg button[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+  ul.log li.day{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 0 4px;border:0}
+  ul.log li.day:first-child{padding-top:2px}
+  .entry{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border-bottom:1px solid var(--line);background:none;color:inherit;border-radius:0;text-align:left;font-weight:400;min-height:60px;justify-content:flex-start}
+  button.entry:active{background:var(--bg);transform:none}
+  .entry .what{flex:1;min-width:0}
+  .entry .what .t{font-weight:600}
+  .entry .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entry .chev{color:var(--line-strong)}
+  .tico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;font-size:18px}
+  .tico.gly{background:var(--brand-soft);color:var(--brand)} .tico.ins{background:var(--ins-soft);color:var(--ins)}
+  ul.log li.m{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  ul.log li.m:last-child{border-bottom:0}
+  .pill{font-weight:700;padding:4px 10px;border-radius:999px;font-size:.92rem;white-space:nowrap}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.ins{background:var(--ins-soft);color:var(--ins)}
+
+  /* Fenêtres de saisie (feuilles qui montent du bas) */
+  dialog{border:0;padding:0;width:100%;max-width:560px;max-height:94dvh;margin:auto auto 0;border-radius:26px 26px 0 0;background:var(--card);color:var(--ink);box-shadow:0 -10px 40px rgba(0,0,0,.18)}
+  dialog[open]{display:flex;flex-direction:column;animation:up .26s cubic-bezier(.2,.9,.3,1)}
+  @keyframes up{from{transform:translateY(40%);opacity:.3}to{transform:none;opacity:1}}
+  dialog::backdrop{background:rgba(10,30,30,.45)}
+  dialog form{display:flex;flex-direction:column;min-height:0;flex:1}
+  .sheet-body{overflow:auto;padding:10px 20px 8px}
+  .sheet-body::before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:var(--line-strong);margin:0 auto 12px}
+  .sheet-title{margin:0 0 4px;font-size:1.25rem;display:flex;align-items:center;gap:10px}
+  .sheet-foot{display:flex;gap:10px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
+  .sheet-foot>button{flex:1}
+  .sheet-foot>button.icon-only{flex:none;width:52px;padding:0}
+  @media (min-width:700px){ dialog{margin:auto;border-radius:26px} .sheet-body::before{display:none} .sheet-body{padding-top:22px} }
+  .when{display:flex;align-items:center;gap:8px;color:var(--muted);margin:14px 0 0;font-size:.95rem}
+  .when .linkbtn{margin-left:auto;padding:4px 8px;min-height:40px}
+
+  .seg{display:flex;gap:6px;background:var(--bg);padding:4px;border-radius:14px;border:1px solid var(--line)}
+  .seg button{flex:1;min-width:0;background:transparent;color:var(--muted);min-height:44px;padding:8px 6px;font-size:.95rem;border-radius:10px}
+  .seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chips button{min-height:44px;padding:8px 14px;background:var(--card);color:var(--ink);border:1.5px solid var(--line-strong);font-weight:550;font-size:.95rem}
+  .chips button[aria-pressed="true"]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
+  #i-site button[aria-pressed="true"]{background:var(--ins-soft);border-color:var(--ins);color:var(--ins)}
+  .stepper{display:flex;gap:10px;align-items:stretch}
+  .stepper input{flex:1;min-width:0}
+  .stepper button{width:64px;font-size:1.6rem;background:var(--ins-soft);color:var(--ins);padding:0}
+
   svg text{font-family:inherit}
-  .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
-  .toast.show{opacity:1}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-  .chips button{min-height:44px;padding:8px 14px;background:var(--bg);color:var(--ink);border:2px solid var(--line);font-weight:500}
+  .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;z-index:50;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw;font-weight:550;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .choice{display:flex;gap:14px;align-items:center;width:100%;text-align:left;justify-content:flex-start;padding:16px;margin-top:12px;border-radius:16px;font-weight:400}
+  .choice .ico{width:48px;height:48px;background:rgba(255,255,255,.2);color:inherit}
+  .choice.secondary .ico{background:var(--card)}
+  .choice b{display:block;font-size:1.08rem}
+  .choice small{display:block;font-size:.88rem;opacity:.9}
+  .disclaimer{text-align:center;padding:4px 14px 10px;color:var(--muted);font-size:.85rem}
+
   @media print{
-    nav,header,.no-print,button{display:none!important}
+    nav,header,.hero,.no-print,button{display:none!important}
     body{background:#fff;padding:0}
-    .card{border:0;padding:0}
+    .card{border:0;padding:0;box-shadow:none}
     .view{display:none!important}
     #print-area{display:block!important}
   }
@@ -90,25 +185,68 @@
   body:not(.viewer) .viewer-only{display:none!important}
   body:not(.cloud) .cloud-only{display:none!important}
   body.cloud .local-only{display:none!important}
-  body.auth-mode nav, body.booting nav{display:none}
-  #sync-badge{margin-top:6px;font-size:.85rem;opacity:.9}
-  .code{font:700 2.2rem/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em;text-align:center;background:var(--brand-soft);color:var(--brand);border-radius:14px;padding:14px;margin:12px 0}
-  .linkbtn{background:none;color:var(--brand);text-decoration:underline;min-height:44px;padding:8px;font-weight:500}
+  .code{font:700 2.2rem/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em;text-align:center;background:var(--brand-soft);color:var(--brand-ink);border-radius:14px;padding:14px;margin:12px 0}
   #print-area table{width:100%;border-collapse:collapse;font-size:12px}
   #print-area th,#print-area td{border:1px solid #999;padding:4px 6px;text-align:left}
+  @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a9d8f"/><stop offset="1" stop-color="#0b6b6b"/></linearGradient></defs>
+  <symbol id="logo" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="url(#lg)"/><path fill="#fff" d="M256 92c-50 104.50000000000001 -100 148.20000000000002 -100 190a100 100 0 0 0 200 0c0 -41.8 -50 -85.5 -100 -190z"/><path d="M110 410q36-24 73 0t73 0 73 0 73 0" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/><path d="M150 452q26-17 53 0t53 0 53 0 53 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="18" stroke-linecap="round"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
+  <symbol id="i-syringe" viewBox="0 0 24 24"><path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/><path d="m14 4 6 6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="i-user-plus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-steth" viewBox="0 0 24 24"><path d="M5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 12 0V4a2 2 0 0 0-2-2h-1"/><path d="M8 15v1a6 6 0 0 0 12 0v-4"/><circle cx="20" cy="10" r="2"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
+</svg>
+
+<div class="hero" aria-hidden="false">
+  <svg role="img" aria-label="Logo Îlot"><use href="#logo"/></svg>
+  <p class="wordmark">Îlot</p>
+  <p class="tagline">Prendre soin, ensemble</p>
+</div>
+
 <header>
-  <h1 id="hello">Bonjour 👋</h1>
+  <div class="topbar">
+    <span class="brand"><svg aria-hidden="true"><use href="#logo"/></svg>Îlot</span>
+    <span id="sync-badge" class="chip cloud-only" aria-live="polite"></span>
+  </div>
+  <h1 id="hello">Bonjour</h1>
   <p id="today-date"></p>
-  <p id="sync-badge" class="cloud-only" aria-live="polite"></p>
 </header>
 
 <main>
   <!-- ========== CHARGEMENT / CONNEXION / PREMIÈRE CONFIGURATION ========== -->
   <section class="view" id="v-boot" aria-label="Chargement">
-    <div class="card"><p class="muted" style="text-align:center">Chargement…</p></div>
+    <p class="muted" style="text-align:center">Chargement…</p>
   </section>
 
   <section class="view" id="v-auth" aria-label="Connexion">
@@ -135,30 +273,28 @@
         <div id="auth-msg"></div>
         <button class="big" type="submit" id="a-submit">Se connecter</button>
       </form>
-      <button type="button" class="linkbtn" id="a-forgot">Mot de passe oublié ?</button>
+      <div style="text-align:center"><button type="button" class="linkbtn" id="a-forgot">Mot de passe oublié ?</button></div>
     </div>
     <div class="card">
-      <h2>Découvrir l'application</h2>
-      <p class="muted">Essayez-la avec des données fictives, sans créer de compte.</p>
-      <button type="button" class="ghost big" id="a-demo">👀 Essayer la démo</button>
+      <h2><svg class="ic"><use href="#i-play"/></svg>Découvrir Îlot</h2>
+      <p class="muted" style="margin:0">Essayez l'application avec des données fictives, sans créer de compte.</p>
+      <button type="button" class="ghost big" id="a-demo"><svg class="ic"><use href="#i-eye"/></svg>Essayer la démo</button>
     </div>
   </section>
 
   <section class="view" id="v-setup" aria-label="Première configuration">
     <div class="card">
-      <h2>Bienvenue ! 👋</h2>
-      <p>Pour commencer, dites-nous qui vous êtes :</p>
-      <button class="big" id="setup-owner">🩸 Je fais mon propre suivi</button>
-      <p class="muted">Je mesure ma glycémie et je fais mes injections.</p>
-      <button class="big secondary" id="setup-viewer">👨‍👩‍👧 Je suis un proche</button>
-      <p class="muted">J'ai reçu un code d'invitation pour suivre quelqu'un.</p>
+      <h2>Bienvenue !</h2>
+      <p style="margin:0">Pour commencer, dites-nous qui vous êtes :</p>
+      <button class="choice" id="setup-owner"><span class="ico"><svg class="ic"><use href="#i-drop"/></svg></span><span><b>Je fais mon propre suivi</b><small>Je mesure ma glycémie et je fais mes injections.</small></span></button>
+      <button class="choice secondary" id="setup-viewer"><span class="ico"><svg class="ic"><use href="#i-users"/></svg></span><span><b>Je suis un proche</b><small>J'ai reçu un code pour suivre quelqu'un.</small></span></button>
       <form id="f-join" hidden>
         <label for="j-code">Code d'invitation</label>
         <input id="j-code" class="huge" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="ABC234">
         <button class="big" type="submit">Rejoindre</button>
       </form>
       <div id="setup-msg"></div>
-      <button class="linkbtn" data-logout>Se déconnecter</button>
+      <div style="text-align:center"><button class="linkbtn" data-logout>Se déconnecter</button></div>
     </div>
   </section>
 
@@ -166,28 +302,32 @@
   <section class="view active" id="v-today" aria-label="Aujourd'hui">
     <div id="banner"></div>
 
-    <div class="card task" id="task-gly">
-      <div class="ico">🩸</div>
-      <div class="body">
-        <h2>Glycémie du matin</h2>
-        <div class="status" id="gly-status"></div>
-        <div class="muted" id="gly-detail"></div>
+    <article class="card task" id="task-gly">
+      <div class="task-head">
+        <div class="ico gly"><svg class="ic"><use href="#i-drop"/></svg></div>
+        <div class="body">
+          <h2>Glycémie du matin</h2>
+          <div class="status" id="gly-status"></div>
+          <div class="muted" id="gly-detail"></div>
+        </div>
       </div>
-    </div>
-    <button class="big owner-only" id="btn-add-gly">🩸 Noter ma glycémie</button>
+      <button class="big owner-only" id="btn-add-gly">Noter ma glycémie</button>
+    </article>
 
-    <div class="card task" id="task-ins" style="margin-top:18px">
-      <div class="ico">💉</div>
-      <div class="body">
-        <h2>Insuline du soir</h2>
-        <div class="status" id="ins-status"></div>
-        <div class="muted" id="ins-detail"></div>
+    <article class="card task is-ins" id="task-ins">
+      <div class="task-head">
+        <div class="ico ins"><svg class="ic"><use href="#i-syringe"/></svg></div>
+        <div class="body">
+          <h2>Insuline du soir</h2>
+          <div class="status" id="ins-status"></div>
+          <div class="muted" id="ins-detail"></div>
+        </div>
       </div>
-    </div>
-    <button class="big owner-only" id="btn-add-ins">💉 J'ai fait mon injection</button>
+      <button class="big owner-only" id="btn-add-ins">J'ai fait mon injection</button>
+    </article>
 
-    <div class="card" style="margin-top:18px">
-      <h2>Ces 7 derniers jours</h2>
+    <div class="card">
+      <h2><svg class="ic"><use href="#i-chart"/></svg>7 derniers jours <span class="muted" style="font-weight:500">· à jeun</span></h2>
       <div class="stats" id="stats7"></div>
     </div>
   </section>
@@ -195,7 +335,7 @@
   <!-- ========== HISTORIQUE ========== -->
   <section class="view" id="v-history" aria-label="Historique">
     <div class="card">
-      <h2>Glycémie à jeun</h2>
+      <h2><svg class="ic"><use href="#i-chart"/></svg>Glycémie à jeun</h2>
       <div class="seg" role="group" aria-label="Période" id="range-seg">
         <button type="button" data-days="14" aria-pressed="true">14 jours</button>
         <button type="button" data-days="30" aria-pressed="false">30 jours</button>
@@ -205,16 +345,30 @@
       <div class="stats" id="stats-range" style="margin-top:12px"></div>
     </div>
     <div class="card">
-      <h2>Journal</h2>
+      <h2><svg class="ic"><use href="#i-calendar"/></svg>Journal</h2>
+      <p class="muted owner-only" style="margin:-4px 0 6px">Touchez une ligne pour la corriger ou la supprimer.</p>
       <ul class="log" id="log"></ul>
-      <button class="ghost big" id="btn-more" hidden>Voir plus</button>
+      <button class="ghost big small" id="btn-more" hidden>Voir plus</button>
     </div>
   </section>
 
   <!-- ========== RAPPELS ========== -->
   <section class="view" id="v-reminders" aria-label="Rappels">
     <div class="card">
-      <h2>⏰ Heures des rappels</h2>
+      <h2><svg class="ic"><use href="#i-bell"/></svg>Notifications</h2>
+      <p class="muted local-only" style="margin:0">Rappels et relances quand l'application est ouverte ou en arrière-plan. Pour une alarme garantie, ajoutez aussi les rappels à l'agenda (plus bas).</p>
+      <p class="muted cloud-only owner-only" style="margin:0">Rappels, relances et recontrôle après une hypoglycémie arrivent même téléphone verrouillé et application fermée.</p>
+      <p class="muted viewer-only" style="margin:0">Recevez une alerte si votre proche oublie son injection, fait une hypoglycémie ou note deux injections le même jour — même téléphone verrouillé.</p>
+      <div id="notif-state" class="alert warn"></div>
+      <div id="push-state" class="cloud-only"></div>
+      <div class="row">
+        <button id="btn-notif">Activer</button>
+        <button class="ghost" id="btn-notif-test">Tester</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><svg class="ic"><use href="#i-clock"/></svg>Heures des rappels</h2>
       <div class="row">
         <div><label for="t-morning">Glycémie (matin)</label><input type="time" id="t-morning"></div>
         <div><label for="t-evening">Insuline (soir)</label><input type="time" id="t-evening"></div>
@@ -229,44 +383,31 @@
     </div>
 
     <div class="card">
-      <h2>📅 Rappels fiables (recommandé)</h2>
-      <p class="muted">Ajoute 2 alarmes quotidiennes dans l'agenda du téléphone. Elles sonnent même si l'application est fermée ou le téléphone en veille.</p>
-      <button class="big" id="btn-ics">📅 Ajouter les rappels à l'agenda</button>
-    </div>
-
-    <div class="card">
-      <h2>🔔 Notifications</h2>
-      <p class="muted local-only">Rappels et relances quand l'application est ouverte ou en arrière-plan. Pour une alarme garantie, utilisez aussi l'agenda ci-dessus.</p>
-      <p class="muted cloud-only owner-only">Rappels, relances et recontrôle après une hypoglycémie arrivent même téléphone verrouillé et application fermée. Gardez aussi les alarmes de l'agenda en secours.</p>
-      <p class="muted viewer-only">Recevez une alerte si votre proche oublie son injection, fait une hypoglycémie ou note deux injections le même jour — même téléphone verrouillé.</p>
-      <div id="notif-state" class="alert warn"></div>
-      <div id="push-state" class="cloud-only"></div>
-      <div class="row">
-        <button class="secondary" id="btn-notif">Activer</button>
-        <button class="ghost" id="btn-notif-test">Tester</button>
-      </div>
+      <h2><svg class="ic"><use href="#i-calendar"/></svg>Alarmes de secours</h2>
+      <p class="muted" style="margin:0">Ajoute 2 alarmes quotidiennes dans l'agenda du téléphone. Elles sonnent même sans internet, application fermée.</p>
+      <button class="secondary big" id="btn-ics"><svg class="ic"><use href="#i-calendar"/></svg>Ajouter à l'agenda</button>
     </div>
   </section>
 
   <!-- ========== RÉGLAGES ========== -->
   <section class="view" id="v-settings" aria-label="Réglages">
     <div class="card cloud-only" id="account-card">
-      <h2>🔐 Mon compte</h2>
+      <h2><svg class="ic"><use href="#i-lock"/></svg>Mon compte</h2>
       <p id="acc-info" style="margin:0"></p>
       <p class="muted" id="sync-info"></p>
       <div id="patient-switch"></div>
       <div class="owner-only">
-        <h2 style="margin-top:18px">👨‍👩‍👧 Proches qui suivent</h2>
-        <p class="muted">Ils voient les mesures et les injections en lecture seule, et reçoivent une alerte en cas d'oubli ou d'hypoglycémie (quand l'application est ouverte sur leur téléphone).</p>
+        <h3 class="sub"><svg class="ic"><use href="#i-users"/></svg>Proches qui suivent</h3>
+        <p class="muted" style="margin:0">Ils voient les mesures et les injections sans pouvoir les modifier, et reçoivent une alerte en cas d'oubli ou d'hypoglycémie.</p>
         <ul class="log" id="members"></ul>
-        <button class="secondary big" id="btn-invite">➕ Inviter un proche</button>
+        <button class="secondary big" id="btn-invite"><svg class="ic"><use href="#i-user-plus"/></svg>Inviter un proche</button>
         <div id="invite-out"></div>
       </div>
       <button class="ghost big viewer-only" id="btn-leave">Ne plus suivre ce carnet</button>
-      <button class="ghost big" data-logout>Se déconnecter</button>
+      <button class="ghost big small" data-logout><svg class="ic"><use href="#i-logout"/></svg>Se déconnecter</button>
     </div>
     <div class="card">
-      <h2>👤 Profil</h2>
+      <h2><svg class="ic"><use href="#i-user"/></svg>Profil</h2>
       <label for="s-name">Prénom</label>
       <input id="s-name" autocomplete="given-name" placeholder="ex. Fatima">
       <label for="s-unit">Unité de glycémie</label>
@@ -277,8 +418,8 @@
       <input id="s-dose" type="text" inputmode="decimal" placeholder="ex. 18">
     </div>
     <div class="card">
-      <h2>🎯 Objectifs à jeun</h2>
-      <p class="muted">À définir avec le médecin. Par défaut : 0,80 – 1,30 g/L.</p>
+      <h2><svg class="ic"><use href="#i-target"/></svg>Objectifs à jeun</h2>
+      <p class="muted" style="margin:0">À définir avec le médecin. Par défaut : 0,80 – 1,30 g/L.</p>
       <div class="row">
         <div><label for="s-low">Minimum</label><input id="s-low" type="text" inputmode="decimal"></div>
         <div><label for="s-high">Maximum</label><input id="s-high" type="text" inputmode="decimal"></div>
@@ -286,56 +427,61 @@
       <p class="muted" id="unit-hint"></p>
     </div>
     <div class="card">
-      <h2>🩺 Pour le médecin</h2>
+      <h2><svg class="ic"><use href="#i-steth"/></svg>Pour le médecin</h2>
       <div class="row">
-        <button class="secondary" id="btn-print">🖨️ Imprimer / PDF</button>
-        <button class="secondary" id="btn-csv">📊 Export Excel</button>
+        <button class="secondary" id="btn-print"><svg class="ic"><use href="#i-printer"/></svg>PDF</button>
+        <button class="secondary" id="btn-csv"><svg class="ic"><use href="#i-sheet"/></svg>Excel</button>
       </div>
     </div>
     <div class="card">
-      <h2>💾 Sauvegarde</h2>
-      <p class="muted"><span class="local-only">Les données restent uniquement sur ce téléphone. Faites une sauvegarde de temps en temps.</span><span class="cloud-only">Vos données sont enregistrées en ligne sur votre compte. Vous pouvez aussi garder une copie dans un fichier.</span></p>
+      <h2><svg class="ic"><use href="#i-save"/></svg>Sauvegarde</h2>
+      <p class="muted" style="margin-top:0"><span class="local-only">Les données restent uniquement sur ce téléphone. Faites une sauvegarde de temps en temps.</span><span class="cloud-only">Vos données sont enregistrées en ligne sur votre compte. Vous pouvez aussi garder une copie dans un fichier.</span></p>
       <div class="row">
-        <button class="secondary" id="btn-backup">Sauvegarder</button>
-        <button class="ghost owner-only" id="btn-restore">Restaurer</button>
+        <button class="secondary" id="btn-backup"><svg class="ic"><use href="#i-save"/></svg>Sauvegarder</button>
+        <button class="ghost owner-only" id="btn-restore"><svg class="ic"><use href="#i-upload"/></svg>Restaurer</button>
       </div>
       <input type="file" id="file-restore" accept="application/json" hidden>
     </div>
-    <p class="muted" style="text-align:center;padding:0 10px">Cette application aide au suivi et ne remplace pas l'avis médical. Ne modifiez jamais votre dose d'insuline sans l'accord de votre médecin.</p>
+    <p class="disclaimer">Îlot aide au suivi et ne remplace pas l'avis médical. Ne modifiez jamais votre dose d'insuline sans l'accord de votre médecin.</p>
   </section>
 
   <div id="print-area"></div>
 </main>
 
 <nav aria-label="Navigation principale">
-  <button data-view="today" aria-current="page"><span class="i">🏠</span>Aujourd'hui</button>
-  <button data-view="history"><span class="i">📈</span>Historique</button>
-  <button data-view="reminders"><span class="i">⏰</span>Rappels</button>
-  <button data-view="settings"><span class="i">⚙️</span>Réglages</button>
+  <button data-view="today" aria-current="page"><span class="pillwrap"><svg class="ic"><use href="#i-home"/></svg></span>Aujourd'hui</button>
+  <button data-view="history"><span class="pillwrap"><svg class="ic"><use href="#i-chart"/></svg></span>Historique</button>
+  <button data-view="reminders"><span class="pillwrap"><svg class="ic"><use href="#i-bell"/></svg></span>Rappels</button>
+  <button data-view="settings"><span class="pillwrap"><svg class="ic"><use href="#i-sliders"/></svg></span>Réglages</button>
 </nav>
 
 <!-- Saisie glycémie -->
 <dialog id="d-gly" aria-labelledby="d-gly-t">
   <form method="dialog" id="f-gly">
-    <h2 id="d-gly-t">🩸 Ma glycémie</h2>
-    <label for="g-val">Résultat (<span class="unit-label"></span>)</label>
-    <input class="huge" id="g-val" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9]+([.,][0-9]+)?" required>
-    <div id="g-feedback"></div>
-    <label for="g-ctx">Moment</label>
-    <select id="g-ctx">
-      <option value="jeun">À jeun (matin)</option>
-      <option value="avant">Avant un repas</option>
-      <option value="apres">2 h après un repas</option>
-      <option value="coucher">Au coucher</option>
-      <option value="malaise">Malaise / contrôle</option>
-    </select>
-    <div class="row">
-      <div><label for="g-date">Date</label><input type="date" id="g-date" required></div>
-      <div><label for="g-time">Heure</label><input type="time" id="g-time" required></div>
+    <div class="sheet-body">
+      <h2 class="sheet-title" id="d-gly-t"><span class="tico gly"><svg class="ic"><use href="#i-drop"/></svg></span><span id="d-gly-tt">Ma glycémie</span></h2>
+      <label for="g-val">Résultat (<span class="unit-label"></span>)</label>
+      <input class="huge" id="g-val" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9]+([.,][0-9]+)?" required>
+      <div id="g-feedback"></div>
+      <span class="label" id="g-ctx-l">Moment</span>
+      <input type="hidden" id="g-ctx" value="jeun">
+      <div class="chips" id="g-ctx-chips" role="group" aria-labelledby="g-ctx-l">
+        <button type="button" data-ctx="jeun">À jeun</button>
+        <button type="button" data-ctx="avant">Avant repas</button>
+        <button type="button" data-ctx="apres">2 h après repas</button>
+        <button type="button" data-ctx="coucher">Coucher</button>
+        <button type="button" data-ctx="malaise">Malaise / contrôle</button>
+      </div>
+      <p class="when"><svg class="ic"><use href="#i-clock"/></svg><span id="g-when-txt"></span><button type="button" class="linkbtn" data-when="g">Modifier</button></p>
+      <div class="row" id="g-when" hidden>
+        <div><label for="g-date">Date</label><input type="date" id="g-date" required></div>
+        <div><label for="g-time">Heure</label><input type="time" id="g-time" required></div>
+      </div>
+      <label for="g-note">Note <span class="muted" style="font-weight:400">(facultatif)</span></label>
+      <input id="g-note" placeholder="ex. repas de fête hier soir">
     </div>
-    <label for="g-note">Note (facultatif)</label>
-    <input id="g-note" placeholder="ex. repas de fête hier soir">
-    <div class="row" style="margin-top:18px">
+    <div class="sheet-foot">
+      <button type="button" class="danger icon-only" id="g-del" aria-label="Supprimer cette mesure" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
       <button type="button" class="ghost" value="cancel" data-close>Annuler</button>
       <button type="submit" value="save">Enregistrer</button>
     </div>
@@ -345,30 +491,38 @@
 <!-- Saisie insuline -->
 <dialog id="d-ins" aria-labelledby="d-ins-t">
   <form method="dialog" id="f-ins">
-    <h2 id="d-ins-t">💉 Mon injection</h2>
-    <div id="i-warning"></div>
-    <label for="i-dose">Dose (unités)</label>
-    <input class="huge" id="i-dose" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9]+([.,][0-9]+)?" required>
-    <label for="i-name">Insuline</label>
-    <input id="i-name">
-    <label>Zone d'injection</label>
-    <div class="chips" id="i-site">
-      <button type="button" data-site="Ventre">Ventre</button>
-      <button type="button" data-site="Cuisse G">Cuisse G</button>
-      <button type="button" data-site="Cuisse D">Cuisse D</button>
-      <button type="button" data-site="Bras G">Bras G</button>
-      <button type="button" data-site="Bras D">Bras D</button>
+    <div class="sheet-body">
+      <h2 class="sheet-title" id="d-ins-t"><span class="tico ins"><svg class="ic"><use href="#i-syringe"/></svg></span><span id="d-ins-tt">Mon injection</span></h2>
+      <div id="i-warning"></div>
+      <label for="i-dose">Dose (unités)</label>
+      <div class="stepper">
+        <button type="button" data-step="-1" aria-label="Une unité de moins">−</button>
+        <input class="huge" id="i-dose" type="text" inputmode="decimal" autocomplete="off" pattern="[0-9]+([.,][0-9]+)?" required>
+        <button type="button" data-step="1" aria-label="Une unité de plus">+</button>
+      </div>
+      <label for="i-name">Insuline</label>
+      <input id="i-name">
+      <span class="label" id="i-site-l">Zone d'injection</span>
+      <div class="chips" id="i-site" role="group" aria-labelledby="i-site-l">
+        <button type="button" data-site="Ventre">Ventre</button>
+        <button type="button" data-site="Cuisse G">Cuisse G</button>
+        <button type="button" data-site="Cuisse D">Cuisse D</button>
+        <button type="button" data-site="Bras G">Bras G</button>
+        <button type="button" data-site="Bras D">Bras D</button>
+      </div>
+      <p class="muted" id="i-site-hint" style="margin:8px 0 0"></p>
+      <p class="when"><svg class="ic"><use href="#i-clock"/></svg><span id="i-when-txt"></span><button type="button" class="linkbtn" data-when="i">Modifier</button></p>
+      <div class="row" id="i-when" hidden>
+        <div><label for="i-date">Date</label><input type="date" id="i-date" required></div>
+        <div><label for="i-time">Heure</label><input type="time" id="i-time" required></div>
+      </div>
+      <label for="i-note">Note <span class="muted" style="font-weight:400">(facultatif)</span></label>
+      <input id="i-note">
     </div>
-    <p class="muted" id="i-site-hint"></p>
-    <div class="row">
-      <div><label for="i-date">Date</label><input type="date" id="i-date" required></div>
-      <div><label for="i-time">Heure</label><input type="time" id="i-time" required></div>
-    </div>
-    <label for="i-note">Note (facultatif)</label>
-    <input id="i-note">
-    <div class="row" style="margin-top:18px">
+    <div class="sheet-foot">
+      <button type="button" class="danger icon-only" id="i-del" aria-label="Supprimer cette injection" hidden><svg class="ic"><use href="#i-trash"/></svg></button>
       <button type="button" class="ghost" data-close>Annuler</button>
-      <button type="submit">Enregistrer</button>
+      <button type="submit" class="ins">Enregistrer</button>
     </div>
   </form>
 </dialog>
@@ -401,6 +555,10 @@ const fmtDate = d => d.toLocaleDateString('fr-FR', { weekday:'long', day:'numeri
 const fmtShort = d => d.toLocaleDateString('fr-FR', { day:'numeric', month:'short' });
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const box = (cls, icon, html) => `<div class="alert ${cls}">${ic(icon)}<div>${html}</div></div>`;
+const buzz = () => { try { navigator.vibrate && navigator.vibrate(25); } catch {} };
+const relDay = d => { const k = dayKey(d); if (k === dayKey(new Date())) return "Aujourd'hui"; if (k === dayKey(new Date(Date.now() - 864e5))) return 'Hier'; return fmtDate(d).replace(/^./, c => c.toUpperCase()); };
 
 const UNITS = {
   gL:   { label:'g/L',    to: mg => mg/100,   from: v => v*100,   dec:2 },
@@ -420,11 +578,11 @@ function level(mg){
   return { cls:'ok', txt:'Dans l\'objectif' };
 }
 function adviceHTML(mg){
-  if (mg < HYPO) return `<div class="alert bad"><b>⚠️ Hypoglycémie.</b> Prenez tout de suite 15 g de sucre rapide (3 morceaux de sucre ou 1 petit verre de jus de fruit), puis recontrôlez dans 15 minutes. Si vous ne vous sentez pas bien ou si cela ne remonte pas, appelez le 15 (ou le 112).</div>`;
-  if (mg >= HYPER) return `<div class="alert bad"><b>⚠️ Glycémie très élevée.</b> Buvez de l'eau et recontrôlez plus tard. Si cela se répète ou si vous vous sentez mal (soif intense, vomissements, fatigue), contactez votre médecin.</div>`;
-  if (mg > settings.high) return `<div class="alert warn">Au-dessus de l'objectif. Si cela se répète plusieurs jours de suite, parlez-en à votre médecin.</div>`;
-  if (mg < settings.low) return `<div class="alert warn">Un peu basse. Restez attentive aux signes de malaise (sueurs, tremblements).</div>`;
-  return `<div class="alert ok">✅ Très bien, dans l'objectif !</div>`;
+  if (mg < HYPO) return box('bad', 'alert', `<b>Hypoglycémie.</b> Prenez tout de suite 15 g de sucre rapide (3 morceaux de sucre ou 1 petit verre de jus de fruit), puis recontrôlez dans 15 minutes. Si vous ne vous sentez pas bien ou si cela ne remonte pas, appelez le 15 (ou le 112).`);
+  if (mg >= HYPER) return box('bad', 'alert', `<b>Glycémie très élevée.</b> Buvez de l'eau et recontrôlez plus tard. Si cela se répète ou si vous vous sentez mal (soif intense, vomissements, fatigue), contactez votre médecin.`);
+  if (mg > settings.high) return box('warn', 'info', `Au-dessus de l'objectif. Si cela se répète plusieurs jours de suite, parlez-en à votre médecin.`);
+  if (mg < settings.low) return box('warn', 'info', `Un peu basse. Restez attentive aux signes de malaise (sueurs, tremblements).`);
+  return box('ok', 'check-circle', `Très bien, dans l'objectif !`);
 }
 
 const byDay = (type, d = new Date()) => entries.filter(e => e.type === type && dayKey(new Date(e.ts)) === dayKey(d));
@@ -450,11 +608,11 @@ function stats(list){
   const hypos = vals.filter(v => v < HYPO).length;
   return { n: vals.length, avg, pct: Math.round(inRange / vals.length * 100), hypos };
 }
-function statsHTML(s, extra){
-  if (!s.n) return `<div class="stat" style="grid-column:1/-1"><span>Pas encore de mesures</span></div>`;
-  return `<div class="stat"><b>${fmtG(s.avg)}</b><span>moyenne à jeun (${U().label})</span></div>
-          <div class="stat"><b>${s.pct}%</b><span>dans l'objectif</span></div>
-          <div class="stat"><b style="color:${s.hypos ? 'var(--bad)' : 'inherit'}">${s.hypos}</b><span>hypoglycémie${s.hypos > 1 ? 's' : ''}</span></div>${extra || ''}`;
+function statsHTML(s){
+  if (!s.n) return `<div class="empty">Les statistiques apparaîtront après les premières mesures à jeun.</div>`;
+  return `<div class="stat"><span class="k">Moyenne</span><b>${fmtG(s.avg)} <small>${U().label}</small></b></div>
+          <div class="stat"><span class="k">Objectif</span><b>${s.pct} <small>%</small></b></div>
+          <div class="stat${s.hypos ? ' bad' : ''}"><span class="k">Hypos</span><b>${s.hypos}</b></div>`;
 }
 function fasting(days){
   const since = Date.now() - days * 864e5;
@@ -462,37 +620,44 @@ function fasting(days){
 }
 
 function renderToday(){
-  const now = new Date();
-  $('#hello').textContent = Sync.readOnly ? `Suivi de ${settings.name || 'mon proche'}` : settings.name ? `Bonjour ${settings.name} 👋` : 'Bonjour 👋';
+  const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+  $('#hello').textContent = Sync.readOnly ? `Suivi de ${settings.name || 'mon proche'}` : settings.name ? `Bonjour ${settings.name}` : 'Bonjour';
   $('#today-date').textContent = fmtDate(now).replace(/^./, c => c.toUpperCase());
 
   const g = byDay('glucose').filter(e => e.ctx === 'jeun').sort((a, b) => a.ts - b.ts)[0];
-  const tg = $('#task-gly');
+  const i = byDay('insulin')[0];
+  const evening = minutesOf(settings.evening);
+  // L'action dont c'est le moment est mise en avant
+  const nowIns = !i && mins >= evening - 90;
+  const nowGly = !g && !nowIns && mins >= minutesOf(settings.morning) - 60 && mins < 14 * 60;
+
+  const tg = $('#task-gly'), bg = $('#btn-add-gly');
+  tg.classList.toggle('done', !!g); tg.classList.toggle('todo', !g); tg.classList.toggle('now', nowGly);
   if (g){
     const l = level(g.value);
-    tg.className = 'card task done';
-    $('#gly-status').innerHTML = `✅ ${fmtG(g.value)} ${U().label} <span class="pill ${l.cls}">${l.txt}</span>`;
+    $('#gly-status').innerHTML = `${fmtG(g.value)} ${U().label} <span class="pill ${l.cls}">${l.txt}</span>`;
     $('#gly-detail').textContent = `Mesurée à ${hhmm(new Date(g.ts))}`;
+    tg.querySelector('.ico').innerHTML = ic('check');
+    bg.className = 'ghost big small owner-only'; bg.innerHTML = `${ic('plus')}Noter une autre mesure`;
   } else {
-    tg.className = 'card task todo';
-    $('#gly-status').textContent = 'À faire';
-    $('#gly-detail').textContent = `Rappel à ${settings.morning}`;
+    $('#gly-status').innerHTML = `${nowGly ? '<span class="when-tag">C\'est le moment</span>' : ''}<span>À faire${nowGly ? '' : ' le matin'}</span>`;
+    $('#gly-detail').textContent = Sync.readOnly ? `Prévue à ${settings.morning}` : `À jeun, avant le petit-déjeuner · rappel à ${settings.morning}`;
+    tg.querySelector('.ico').innerHTML = ic('drop');
+    bg.className = (nowGly ? '' : 'secondary ') + 'big owner-only'; bg.innerHTML = `${ic('drop')}Noter ma glycémie`;
   }
 
-  const i = byDay('insulin')[0];
-  const ti = $('#task-ins');
+  const ti = $('#task-ins'), bi = $('#btn-add-ins');
+  ti.classList.toggle('done', !!i); ti.classList.toggle('todo', !i); ti.classList.toggle('now', nowIns);
   if (i){
-    ti.className = 'card task done';
-    $('#ins-status').textContent = `✅ ${String(i.dose).replace('.', ',')} unités${i.name ? ' de ' + i.name : ''}`;
+    $('#ins-status').textContent = `${String(i.dose).replace('.', ',')} unités${i.name ? ' de ' + i.name : ''}`;
     $('#ins-detail').textContent = `Faite à ${hhmm(new Date(i.ts))}${i.site ? ' · ' + i.site : ''}`;
-    $('#btn-add-ins').textContent = '💉 Ajouter une autre injection';
-    $('#btn-add-ins').className = 'big ghost owner-only';
+    ti.querySelector('.ico').innerHTML = ic('check');
+    bi.className = 'ghost big small owner-only'; bi.innerHTML = `${ic('plus')}Ajouter une autre injection`;
   } else {
-    ti.className = 'card task todo';
-    $('#ins-status').textContent = 'À faire ce soir';
-    $('#ins-detail').textContent = `Rappel à ${settings.evening}${settings.dose ? ' · ' + settings.dose + ' unités' : ''}`;
-    $('#btn-add-ins').textContent = '💉 J\'ai fait mon injection';
-    $('#btn-add-ins').className = 'big owner-only';
+    $('#ins-status').innerHTML = `${nowIns ? '<span class="when-tag">C\'est le moment</span>' : ''}<span>À faire ce soir</span>`;
+    $('#ins-detail').textContent = `${Sync.readOnly ? 'Prévue' : 'Rappel'} à ${settings.evening}${settings.dose ? ' · ' + String(settings.dose).replace('.', ',') + ' unités' : ''}`;
+    ti.querySelector('.ico').innerHTML = ic('syringe');
+    bi.className = (nowIns ? 'ins ' : 'secondary ins ') + 'big owner-only'; bi.innerHTML = `${ic('syringe')}J'ai fait mon injection`;
   }
 
   // Bannière : alerte si hypo récente ou valeurs hautes répétées, ou injection d'hier oubliée
@@ -500,12 +665,12 @@ function renderToday(){
   const yest = new Date(Date.now() - 864e5);
   const anyEntries = entries.length > 0;
   if (anyEntries && !byDay('insulin', yest).length && entries.some(e => e.ts < new Date(dayKey(yest)).getTime()))
-    banner += `<div class="alert warn">⚠️ Aucune injection notée hier soir. Si elle a été oubliée, ne doublez pas la dose : demandez conseil à votre médecin ou pharmacien.</div>`;
+    banner += box('warn', 'alert', `Aucune injection notée hier soir. Si elle a été oubliée, ne doublez pas la dose : demandez conseil à votre médecin ou pharmacien.`);
   const last3 = fasting(4).sort((a, b) => b.ts - a.ts).slice(0, 3);
   if (last3.length === 3 && last3.every(e => e.value > settings.high))
-    banner += `<div class="alert warn">📈 Glycémie à jeun au-dessus de l'objectif 3 matins de suite. Pensez à en parler à votre médecin.</div>`;
+    banner += box('warn', 'trend', `Glycémie à jeun au-dessus de l'objectif 3 matins de suite. Pensez à en parler à votre médecin.`);
   if (last3.some(e => e.value < HYPO))
-    banner += `<div class="alert bad">⚠️ Une hypoglycémie a été notée ces derniers jours. Signalez-la à votre médecin.</div>`;
+    banner += box('bad', 'alert', `Une hypoglycémie a été notée ces derniers jours. Signalez-la à votre médecin.`);
   $('#banner').innerHTML = banner;
 
   $('#stats7').innerHTML = statsHTML(stats(fasting(7)));
@@ -530,19 +695,23 @@ function chartSVG(list, days){
   const y = v => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B);
   const pts = [...list].sort((a, b) => a.ts - b.ts);
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Courbe de glycémie à jeun">`;
-  s += `<rect x="${L}" y="${y(settings.high)}" width="${W-L-R}" height="${y(settings.low)-y(settings.high)}" fill="#e5f4ea"/>`;
+  s += `<rect x="${L}" y="${y(settings.high)}" width="${W-L-R}" height="${y(settings.low)-y(settings.high)}" fill="#e6f3ea" rx="4"/>`;
   s += `<line x1="${L}" x2="${W-R}" y1="${y(HYPO)}" y2="${y(HYPO)}" stroke="#b3261e" stroke-dasharray="4 4" stroke-width="1.5"/>`;
-  for (const v of [HYPO, settings.low, settings.high, Math.round(yMax / 50) * 50])
-    if (v > yMin && v < yMax) s += `<text x="${L-6}" y="${y(v)+5}" text-anchor="end" font-size="22" fill="#5d6763">${fmtG(v)}</text>`;
+  const drawn = [];   // pas d'étiquettes qui se chevauchent
+  for (const v of [settings.low, settings.high, HYPO, Math.round(yMax / 50) * 50])
+    if (v > yMin && v < yMax && drawn.every(py => Math.abs(py - y(v)) >= 24)){
+      drawn.push(y(v)); s += `<text x="${L-8}" y="${y(v)+7}" text-anchor="end" font-size="21" fill="#566563">${fmtG(v)}</text>`;
+    }
   const step = days <= 14 ? 4 : days <= 30 ? 10 : 30;
   for (let d = 0; d <= days; d += step){
     const t = t1.getTime() - d * 864e5;
-    s += `<text x="${x(t)}" y="${H-8}" text-anchor="middle" font-size="20" fill="#5d6763">${fmtShort(new Date(t))}</text>`;
+    const anchor = d === 0 ? 'end' : x(t) - L < 40 ? 'start' : 'middle';
+    s += `<text x="${x(t)}" y="${H-8}" text-anchor="${anchor}" font-size="20" fill="#566563">${fmtShort(new Date(t))}</text>`;
   }
-  s += `<polyline fill="none" stroke="#1f6f5c" stroke-width="3.5" points="${pts.map(e => x(e.ts) + ',' + y(e.value)).join(' ')}"/>`;
+  s += `<polyline fill="none" stroke="#0b6b6b" stroke-width="3" stroke-linejoin="round" points="${pts.map(e => x(e.ts) + ',' + y(e.value)).join(' ')}"/>`;
   for (const e of pts){
-    const c = { ok:'#2e7d4f', warn:'#a35c00', bad:'#b3261e' }[level(e.value).cls];
-    s += `<circle cx="${x(e.ts)}" cy="${y(e.value)}" r="8" fill="${c}" stroke="#fff" stroke-width="3"><title>${fmtShort(new Date(e.ts))} : ${fmtG(e.value)} ${U().label}</title></circle>`;
+    const c = { ok:'#2b6e47', warn:'#b86a00', bad:'#b3261e' }[level(e.value).cls];
+    s += `<circle cx="${x(e.ts)}" cy="${y(e.value)}" r="7.5" fill="${c}" stroke="#fff" stroke-width="3"><title>${fmtShort(new Date(e.ts))} : ${fmtG(e.value)} ${U().label}</title></circle>`;
   }
   return s + `</svg><p class="muted" style="margin:4px 0 0">Bande verte = objectif · pointillés rouges = seuil d'hypoglycémie</p>`;
 }
@@ -554,37 +723,69 @@ function renderHistory(){
   const injDays = new Set(inj.map(e => dayKey(new Date(e.ts)))).size;
   $('#stats-range').innerHTML = statsHTML(stats(list));
   const all = sorted();
-  $('#log').innerHTML = all.slice(0, logLimit).map(e => {
-    const d = new Date(e.ts);
-    const when = `${fmtShort(d)} · ${hhmm(d)}`;
-    if (e.type === 'glucose'){
-      const l = level(e.value);
-      const ctx = { jeun:'À jeun', avant:'Avant repas', apres:'Après repas', coucher:'Coucher', malaise:'Contrôle' }[e.ctx] || '';
-      return `<li><span class="pill ${l.cls}">${fmtG(e.value)}</span><div class="what">🩸 ${ctx}<div class="muted">${when}${e.note ? ' · ' + esc(e.note) : ''}</div></div><button class="del owner-only" data-del="${e.id}" aria-label="Supprimer">🗑️</button></li>`;
-    }
-    return `<li><span class="pill ins">${String(e.dose).replace('.', ',')} U</span><div class="what">💉 ${esc(e.name || 'Insuline')}<div class="muted">${when}${e.site ? ' · ' + esc(e.site) : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></div><button class="del owner-only" data-del="${e.id}" aria-label="Supprimer">🗑️</button></li>`;
-  }).join('') || '<li class="muted">Rien pour l\'instant.</li>';
+  const CTX = { jeun:'À jeun', avant:'Avant repas', apres:'Après repas', coucher:'Coucher', malaise:'Contrôle' };
+  let lastDay = '', html = '';
+  for (const e of all.slice(0, logLimit)){
+    const d = new Date(e.ts), k = dayKey(d);
+    if (k !== lastDay){ lastDay = k; html += `<li class="day">${esc(relDay(d))}</li>`; }
+    const extra = [hhmm(d), e.type === 'insulin' ? e.site : '', e.note].filter(Boolean).map(esc).join(' · ');
+    const inner = e.type === 'glucose'
+      ? `<span class="tico gly">${ic('drop')}</span><span class="what"><span class="t">${CTX[e.ctx] || 'Glycémie'}</span><span class="muted" style="display:block">${extra}</span></span><span class="pill ${level(e.value).cls}">${fmtG(e.value)}</span>`
+      : `<span class="tico ins">${ic('syringe')}</span><span class="what"><span class="t">${esc(e.name || 'Insuline')}</span><span class="muted" style="display:block">${extra}</span></span><span class="pill ins">${String(e.dose).replace('.', ',')} U</span>`;
+    html += Sync.readOnly
+      ? `<li><div class="entry">${inner}</div></li>`
+      : `<li><button class="entry" data-edit="${esc(e.id)}" aria-label="Modifier">${inner}<span class="chev">${ic('chevron')}</span></button></li>`;
+  }
+  $('#log').innerHTML = html || `<li class="empty" style="list-style:none">Rien pour l'instant.</li>`;
   $('#btn-more').hidden = all.length <= logLimit;
 }
 $('#btn-more').onclick = () => { logLimit += 30; renderHistory(); };
 $('#log').onclick = e => {
-  const id = e.target.closest('[data-del]')?.dataset.del; if (!id) return;
-  if (!confirm('Supprimer cette mesure ?')) return;
-  entries = entries.filter(x => x.id !== id); Sync.deleted(id); persist(); render(); toast('Supprimé');
+  const id = e.target.closest('[data-edit]')?.dataset.edit; if (!id || Sync.readOnly) return;
+  const entry = entries.find(x => x.id === id); if (!entry) return;
+  entry.type === 'glucose' ? openGly(entry) : openIns(entry);
 };
+function removeEntry(id, dlg){
+  if (!confirm('Supprimer définitivement cette ligne ?')) return;
+  entries = entries.filter(x => x.id !== id); Sync.deleted(id); persist(); dlg.close(); render(); buzz(); toast('Supprimé');
+}
 
 /* ============ Saisies ============ */
 function openDialog(d){ d.showModal(); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
-function openGly(){
-  const now = new Date();
-  $('#g-val').value = ''; $('#g-note').value = ''; $('#g-feedback').innerHTML = '';
-  $('#g-date').value = dayKey(now); $('#g-time').value = hhmm(now);
-  $('#g-ctx').value = (now.getHours() < 11 && !byDay('glucose').some(e => e.ctx === 'jeun')) ? 'jeun' : 'avant';
-  $('#g-val').placeholder = { gL:'1,10', mgdL:'110', mmol:'6,1' }[settings.unit];
-  openDialog($('#d-gly')); setTimeout(() => $('#g-val').focus(), 50);
+function setCtx(v){
+  $('#g-ctx').value = v;
+  $('#g-ctx-chips').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.ctx === v));
 }
+$('#g-ctx-chips').onclick = e => { const b = e.target.closest('button'); if (b) setCtx(b.dataset.ctx); };
+// Date et heure : « Aujourd'hui à 08:12 » avec un lien « Modifier »
+function whenText(p){
+  const d = $(`#${p}-date`).value, t = $(`#${p}-time`).value;
+  if (!d || !t) return;
+  $(`#${p}-when-txt`).textContent = `${relDay(new Date(`${d}T12:00`))} à ${t}`;
+}
+function setWhen(p, ts){
+  const d = new Date(ts); $(`#${p}-date`).value = dayKey(d); $(`#${p}-time`).value = hhmm(d);
+  $(`#${p}-when`).hidden = true; whenText(p);
+}
+document.querySelectorAll('[data-when]').forEach(b => b.onclick = () => { const p = b.dataset.when; $(`#${p}-when`).hidden = !$(`#${p}-when`).hidden; });
+['g', 'i'].forEach(p => ['date', 'time'].forEach(f => $(`#${p}-${f}`).addEventListener('change', () => whenText(p))));
+
+let editing = null;   // ligne en cours de correction (null = nouvelle saisie)
+function openGly(entry){
+  editing = entry && entry.id ? entry : null;
+  const now = new Date();
+  $('#d-gly-tt').textContent = editing ? 'Corriger la glycémie' : 'Ma glycémie';
+  $('#g-del').hidden = !editing;
+  $('#g-val').value = editing ? fmtG(editing.value) : ''; $('#g-note').value = editing?.note || '';
+  setWhen('g', editing ? editing.ts : now);
+  setCtx(editing ? editing.ctx : (now.getHours() < 11 && !byDay('glucose').some(e => e.ctx === 'jeun')) ? 'jeun' : 'avant');
+  $('#g-val').placeholder = { gL:'1,10', mgdL:'110', mmol:'6,1' }[settings.unit];
+  $('#g-feedback').innerHTML = editing ? adviceHTML(editing.value) : '';
+  openDialog($('#d-gly')); if (!editing) setTimeout(() => $('#g-val').focus(), 50);
+}
+$('#g-del').onclick = () => editing && removeEntry(editing.id, $('#d-gly'));
 $('#g-val').oninput = () => {
   const v = parseNum($('#g-val').value);
   $('#g-feedback').innerHTML = isFinite(v) && v > 0 ? adviceHTML(U().from(v)) : '';
@@ -595,28 +796,39 @@ $('#f-gly').onsubmit = ev => {
   const mg = U().from(v);
   if (!isFinite(mg) || mg < 20 || mg > 600){ toast(`Valeur inhabituelle : vérifiez l'unité (${U().label}).`); return; }
   const ts = new Date(`${$('#g-date').value}T${$('#g-time').value}`).getTime();
-  const entry = { id:uid(), type:'glucose', ts, value:Math.round(mg), ctx:$('#g-ctx').value, note:$('#g-note').value.trim() };
-  entries.push(entry); Sync.added(entry);
-  persist(); $('#d-gly').close(); render();
-  toast(mg < HYPO ? '⚠️ Hypoglycémie : resucrez-vous maintenant' : 'Glycémie enregistrée ✅');
-  if (mg < HYPO) scheduleRecheck();
+  const was = editing;
+  const entry = { id: was ? was.id : uid(), type:'glucose', ts, value:Math.round(mg), ctx:$('#g-ctx').value, note:$('#g-note').value.trim() };
+  if (was) entries = entries.map(x => x.id === was.id ? entry : x); else entries.push(entry);
+  Sync.added(entry);
+  persist(); $('#d-gly').close(); render(); buzz();
+  toast(mg < HYPO ? 'Hypoglycémie : resucrez-vous maintenant' : was ? 'Mesure corrigée' : 'Glycémie enregistrée');
+  if (mg < HYPO && !was) scheduleRecheck();
 };
 
 let selectedSite = '';
 function lastSite(){ return sorted().find(e => e.type === 'insulin' && e.site)?.site; }
-function openIns(){
+function openIns(entry){
+  editing = entry && entry.id ? entry : null;
   const now = new Date();
-  $('#i-dose').value = String(settings.dose || '').replace('.', ','); $('#i-name').value = settings.insulin || ''; $('#i-note').value = '';
-  $('#i-date').value = dayKey(now); $('#i-time').value = hhmm(now);
-  selectedSite = '';
-  $('#i-site').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  $('#d-ins-tt').textContent = editing ? "Corriger l'injection" : 'Mon injection';
+  $('#i-del').hidden = !editing;
+  $('#i-dose').value = String(editing ? editing.dose : settings.dose || '').replace('.', ',');
+  $('#i-name').value = editing ? editing.name || '' : settings.insulin || ''; $('#i-note').value = editing?.note || '';
+  setWhen('i', editing ? editing.ts : now);
+  selectedSite = editing?.site || '';
+  $('#i-site').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.site === selectedSite));
   const ls = lastSite();
-  $('#i-site-hint').textContent = ls ? `Dernière zone : ${ls}. Pensez à changer d'endroit.` : '';
-  const today = byDay('insulin')[0];
-  $('#i-warning').innerHTML = today
-    ? `<div class="alert bad"><b>Attention :</b> une injection de ${today.dose} unités a déjà été notée aujourd'hui à ${hhmm(new Date(today.ts))}. Ne refaites pas l'injection si elle a déjà été faite.</div>` : '';
+  $('#i-site-hint').textContent = !editing && ls ? `Dernière zone : ${ls}. Pensez à changer d'endroit.` : '';
+  const today = byDay('insulin').find(e => !editing || e.id !== editing.id);
+  $('#i-warning').innerHTML = today && !editing
+    ? box('bad', 'alert', `<b>Attention :</b> une injection de ${String(today.dose).replace('.', ',')} unités a déjà été notée aujourd'hui à ${hhmm(new Date(today.ts))}. Ne refaites pas l'injection si elle a déjà été faite.`) : '';
   openDialog($('#d-ins'));
 }
+$('#i-del').onclick = () => editing && removeEntry(editing.id, $('#d-ins'));
+document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+  const v = parseNum($('#i-dose').value) || 0;
+  $('#i-dose').value = String(Math.max(0, Math.min(200, v + +b.dataset.step))).replace('.', ',');
+});
 $('#i-site').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   selectedSite = b.dataset.site;
@@ -630,13 +842,15 @@ $('#f-ins').onsubmit = ev => {
       !confirm(`${dose} unités, c'est différent de votre dose habituelle (${settings.dose}). Confirmer ?`)) return;
   const ts = new Date(`${$('#i-date').value}T${$('#i-time').value}`).getTime();
   const name = $('#i-name').value.trim();
-  const entry = { id:uid(), type:'insulin', ts, dose, name, site:selectedSite, note:$('#i-note').value.trim() };
-  entries.push(entry); Sync.added(entry);
+  const was = editing;
+  const entry = { id: was ? was.id : uid(), type:'insulin', ts, dose, name, site:selectedSite, note:$('#i-note').value.trim() };
+  if (was) entries = entries.map(x => x.id === was.id ? entry : x); else entries.push(entry);
+  Sync.added(entry);
   if (name && !settings.insulin){ settings.insulin = name; save(LS_SETTINGS, settings); Sync.settingsChanged(); }
-  persist(); $('#d-ins').close(); render(); toast('Injection enregistrée ✅');
+  persist(); $('#d-ins').close(); render(); buzz(); toast(was ? 'Injection corrigée' : 'Injection enregistrée');
 };
-$('#btn-add-gly').onclick = openGly;
-$('#btn-add-ins').onclick = openIns;
+$('#btn-add-gly').onclick = () => openGly();
+$('#btn-add-ins').onclick = () => openIns();
 
 /* ============ Réglages ============ */
 function fillSettings(){
@@ -700,7 +914,7 @@ $('#btn-print').onclick = () => {
     const k = dayKey(new Date(e.ts)); (days[k] ||= { g:[], i:[] })[e.type === 'glucose' ? 'g' : 'i'].push(e);
   }
   const s = stats(fasting(30));
-  $('#print-area').innerHTML = `<h2>Suivi glycémie & insuline${settings.name ? ' — ' + esc(settings.name) : ''}</h2>
+  $('#print-area').innerHTML = `<h2>Îlot · Suivi glycémie & insuline${settings.name ? ' — ' + esc(settings.name) : ''}</h2>
     <p>Période : 30 derniers jours (édité le ${new Date().toLocaleDateString('fr-FR')}). Objectif à jeun : ${fmtG(settings.low)}–${fmtG(settings.high)} ${U().label}.<br>
     ${s.n ? `Moyenne à jeun : <b>${fmtG(s.avg)} ${U().label}</b> · ${s.pct}% dans l'objectif · ${s.hypos} hypoglycémie(s) · ${s.n} mesures.` : ''}</p>
     ${chartSVG(fasting(30), 30)}
@@ -728,7 +942,7 @@ $('#btn-ics').onclick = () => {
     return lines.concat('END:VEVENT');
   };
   const dose = settings.dose ? ` (${settings.dose} unités${settings.insulin ? ' de ' + settings.insulin : ''})` : '';
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Suivi Diabete//FR', 'CALSCALE:GREGORIAN',
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ilot//FR', 'CALSCALE:GREGORIAN',
     ...ev('glycemie', settings.morning, '🩸 Mesurer la glycémie à jeun', 'Avant le petit-déjeuner. Notez le résultat dans l\'application.'),
     ...ev('insuline', settings.evening, '💉 Injection d\'insuline' + dose, 'Pensez à noter l\'injection dans l\'application pour éviter un oubli ou une double dose.'),
     'END:VCALENDAR'].join('\r\n');
@@ -745,7 +959,7 @@ function notifState(){
   if (!('Notification' in window)){ el.className = 'alert warn'; el.textContent = 'Ce navigateur ne gère pas les notifications. Sur iPhone : ajoutez d\'abord l\'application à l\'écran d\'accueil (Partager → Sur l\'écran d\'accueil).'; $('#btn-notif').hidden = true; return; }
   const p = Notification.permission;
   el.className = 'alert ' + (p === 'granted' ? 'ok' : p === 'denied' ? 'bad' : 'warn');
-  el.textContent = p === 'granted' ? '✅ Notifications activées' : p === 'denied' ? 'Notifications bloquées : autorisez-les dans les réglages du navigateur.' : 'Notifications pas encore activées.';
+  el.textContent = p === 'granted' ? 'Notifications activées sur ce téléphone' : p === 'denied' ? 'Notifications bloquées : autorisez-les dans les réglages du navigateur.' : 'Notifications pas encore activées.';
   $('#btn-notif').hidden = p !== 'default';
 }
 $('#btn-notif').onclick = async () => { await Notification.requestPermission(); notifState(); Sync.permissionChanged(); };

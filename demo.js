@@ -1,5 +1,5 @@
 /* =====================================================================
-   Mon Suivi Diabète — mode démo (?demo dans l'adresse)
+   Îlot — mode démo (?demo dans l'adresse)
    Données fictives, aucun compte, rien n'est envoyé en ligne.
    Les données de la démo sont rangées à part (clés « sd.demo.* ») :
    elles ne touchent jamais aux vraies données.
@@ -45,12 +45,13 @@
   // 3. Bandeau de démo
   const css = document.createElement('style');
   css.textContent = `
-    #demo-bar{position:sticky;top:0;z-index:40;background:#20332d;color:#fff;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    #demo-bar{position:sticky;top:0;z-index:40;background:#123b3b;color:#fff;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
     #demo-bar b{flex:1 1 100%;font-size:.78rem;font-weight:500;opacity:.85}
     #demo-bar button{min-height:40px;padding:4px 10px;font-size:.88rem;border-radius:10px;border-width:1px}
-    #demo-bar .seg{flex:1;flex-wrap:nowrap;gap:6px}
-    #demo-bar .seg button{min-width:0;flex:1;background:#2f4a42;color:#fff;border-color:#2f4a42}
-    #demo-bar .seg button[aria-pressed="true"]{background:#fff;color:#1f6f5c;border-color:#fff}
+    #demo-bar .seg{flex:1;flex-wrap:nowrap;gap:6px;background:transparent;border:0;padding:0}
+    #demo-bar .seg button{white-space:nowrap;color:#fff}
+    #demo-bar .seg button{min-width:0;flex:1;background:#1d5454;color:#fff;border-color:#1d5454}
+    #demo-bar .seg button[aria-pressed="true"]{background:#fff;color:#0b6b6b;border-color:#fff}
     #demo-bar .act{background:#f0b429;color:#1d2421}
     #demo-bar .quit{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
     #fake-notif{position:fixed;left:10px;right:10px;top:10px;z-index:60;background:rgba(250,250,250,.97);color:#1d2421;border-radius:18px;
@@ -80,7 +81,7 @@
   // 4. Fausse notification (comme sur un téléphone)
   let hideT;
   function fakeNotif(title, body, where, action) {
-    notif.innerHTML = `<img src="icon-192.png" alt=""><div style="flex:1"><div class="w"><span>MON SUIVI DIABÈTE${where ? ' · ' + esc(where) : ''}</span><span>maintenant</span></div>
+    notif.innerHTML = `<img src="icon-192.png" alt=""><div style="flex:1"><div class="w"><span>ÎLOT${where ? ' · ' + esc(where) : ''}</span><span>maintenant</span></div>
       <div class="t">${esc(title)}</div><div class="b">${esc(body)}</div></div>`;
     notif.onclick = () => { notif.classList.remove('show'); if (action === 'gly') openGly(); if (action === 'ins') openIns(); };
     notif.classList.remove('show'); void notif.offsetWidth; notif.classList.add('show');

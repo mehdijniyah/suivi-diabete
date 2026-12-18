@@ -1,6 +1,6 @@
 /* Service worker : l'application fonctionne hors ligne.
    Réseau d'abord (pour toujours avoir la dernière version), cache en secours. */
-const CACHE = 'suivi-diabete-v5';
+const CACHE = 'ilot-v6';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './cloud.js', './demo.js', './vendor/supabase.js', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', e => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Mon Suivi Diabète', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Îlot', {
     body: d.body || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || undefined,
     renotify: !!d.tag, requireInteraction: true, vibrate: [300, 150, 300], data: { action: d.action || '' },
   }));

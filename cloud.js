@@ -1,5 +1,5 @@
 /* =====================================================================
-   Mon Suivi Diabète — compte en ligne (Supabase)
+   Îlot — compte en ligne (Supabase)
    Connexion, carnet partagé avec la famille, synchronisation hors ligne.
    Si config.js n'est pas rempli, l'application reste 100 % locale.
    ===================================================================== */
@@ -473,13 +473,13 @@
   $('#btn-invite').onclick = async () => {
     const { data: code, error } = await sb.rpc('create_invite', { p_patient: st.pid });
     if (error) return toast(frError(error));
-    const text = `Pour suivre ${settings.name || 'mon'} diabète dans « Mon Suivi Diabète » :\n1. Ouvre ${APP_URL}\n2. Crée un compte\n3. Choisis « Je suis un proche » et entre le code : ${code}\n(Code valable 7 jours, une seule fois.)`;
+    const text = `Pour suivre ${settings.name || 'mon'} diabète dans l'application « Îlot » :\n1. Ouvre ${APP_URL}\n2. Crée un compte\n3. Choisis « Je suis un proche » et entre le code : ${code}\n(Code valable 7 jours, une seule fois.)`;
     $('#invite-out').innerHTML = `<div class="code" aria-label="Code d'invitation">${esc(code)}</div>
       <p class="muted">Valable 7 jours, pour une seule personne.</p>
       <button class="big" id="btn-share">📤 Envoyer l'invitation</button>`;
     $('#btn-share').onclick = async () => {
       try {
-        if (navigator.share) await navigator.share({ title: 'Invitation — Mon Suivi Diabète', text });
+        if (navigator.share) await navigator.share({ title: 'Invitation — Îlot', text });
         else { await navigator.clipboard.writeText(text); toast('Invitation copiée : collez-la dans un SMS ou WhatsApp'); }
       } catch { /* partage annulé */ }
     };

@@ -1,11 +1,16 @@
-# Mon Suivi Diabète
+# Îlot
+
+<img src="icon.svg" width="72" alt="Logo Îlot" align="right">
+
+*Prendre soin, ensemble.* Le nom vient des îlots de Langerhans, les cellules du pancréas qui fabriquent l'insuline. Le logo montre une goutte qui sort de l'eau, comme un petit îlot.
+
 
 Application web (PWA) de suivi : glycémie du matin, injection d'insuline du soir, rappels,
 historique, export pour le médecin — avec comptes et partage en famille (Supabase).
 
 - **La personne suivie** saisit ses mesures et ses injections.
 - **Les proches invités** voient tout en lecture seule et reçoivent une alerte (oubli d'injection,
-  hypoglycémie, double injection) quand l'application est ouverte sur leur téléphone.
+  hypoglycémie, double injection), même téléphone verrouillé.
 - Fonctionne hors ligne : les saisies sont envoyées dès que le réseau revient.
 - Sans configuration Supabase, l'application reste 100 % locale (données sur le téléphone).
 
@@ -41,6 +46,8 @@ Astuce : les emails de confirmation de Supabase sont en anglais par défaut ; on
 | `config.js` | Adresse et clé publique du projet Supabase |
 | `supabase/schema.sql` | Tables, règles de sécurité (RLS) et fonctions d'invitation |
 | `sw.js` | Fonctionnement hors ligne et notifications |
+| `supabase/push.sql`, `supabase/cron.sql`, `supabase/functions/alertes/` | Alertes envoyées par le serveur, même application fermée |
+| `icon.svg`, `icon-*.png`, `badge-96.png` | Logo et icônes de l'application |
 | `vendor/supabase.js` | Bibliothèque Supabase JS (v2.120.1) |
 
-Cette application aide au suivi et ne remplace pas l'avis médical.
+Îlot aide au suivi et ne remplace pas l'avis médical.
