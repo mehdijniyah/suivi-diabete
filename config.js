@@ -6,6 +6,6 @@
    par les règles de sécurité (RLS) définies dans supabase/schema.sql.
    Laisser vide = application sans compte, données uniquement sur le téléphone. */
 window.SUPABASE_CONFIG = {
-  url: '',
-  anonKey: '',
+  url: 'https://mcyibqwufihygaknwunx.supabase.co',
+  anonKey: 'sb_publishable_Qs3SRwBuQV4fh93IKipqEA_pn7eNKPl',
 };

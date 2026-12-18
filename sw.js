@@ -1,6 +1,6 @@
 /* Service worker : l'application fonctionne hors ligne.
    Réseau d'abord (pour toujours avoir la dernière version), cache en secours. */
-const CACHE = 'suivi-diabete-v2';
+const CACHE = 'suivi-diabete-v3';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './cloud.js', './vendor/supabase.js'];
 
 self.addEventListener('install', e => {
