@@ -1,11 +1,13 @@
 -- =====================================================================
---  Mon Suivi Diabète — notifications push (téléphone fermé)
+--  Îlot — notifications push (téléphone fermé)
 --  À exécuter APRÈS schema.sql. Peut être relancé sans risque.
 --
 --  - push_subscriptions : les téléphones qui acceptent les notifications
 --  - alerts_sent        : historique, pour n'envoyer chaque alerte qu'une fois
 --  - due_alerts()       : calcule les alertes à envoyer maintenant
 --                         (appelée chaque minute par la fonction « alertes »)
+--  - push_snoozes, confirm_injection(), snooze_alert() : boutons
+--    « C'est fait » et « Dans 15 min » des notifications (montre, écran verrouillé)
 -- =====================================================================
 
 create table if not exists public.push_subscriptions (
@@ -57,6 +59,91 @@ grant execute on function public.save_push_subscription(text, text, text, text),
   public.delete_push_subscription(text) to authenticated;
 
 -- ---------------------------------------------------------------------
+--  Boutons des notifications. Appelés uniquement par la fonction « alertes »
+--  après vérification d'un jeton signé propre à la personne et au jour.
+-- ---------------------------------------------------------------------
+create table if not exists public.push_snoozes (
+  id          bigint generated always as identity primary key,
+  patient_id  uuid not null references public.patients(id) on delete cascade,
+  kind        text not null check (kind in ('ins', 'gly')),
+  day         date not null,
+  due_at      timestamptz not null,
+  sent        boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+create index if not exists push_snoozes_due_idx on public.push_snoozes(patient_id) where not sent;
+alter table public.push_snoozes enable row level security;   -- aucune règle : invisible pour les utilisateurs
+revoke all on public.push_snoozes from anon, authenticated;
+
+-- Jour local de la personne suivie (réglage « tz »)
+create or replace function public.patient_today(s jsonb, out tz text, out lday date)
+language plpgsql stable as $$
+begin
+  tz := coalesce(nullif(s->>'tz', ''), 'Europe/Paris');
+  begin
+    lday := (now() at time zone tz)::date;
+  exception when others then
+    tz := 'Europe/Paris'; lday := (now() at time zone tz)::date;
+  end;
+end $$;
+
+-- « C'est fait » : note l'injection du jour avec la dose habituelle.
+-- N'ajoute jamais une deuxième injection le même jour.
+create or replace function public.confirm_injection(p_patient uuid, p_day date)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  s     jsonb;
+  t     record;
+  d     numeric;
+  owner uuid;
+begin
+  perform pg_advisory_xact_lock(hashtext('ilot-ins-' || p_patient::text));
+  select settings into s from patients where id = p_patient;
+  if not found then return jsonb_build_object('status', 'inconnu'); end if;
+  s := coalesce(s, '{}'::jsonb);
+  select * into t from patient_today(s);
+  if p_day is distinct from t.lday then return jsonb_build_object('status', 'expire'); end if;
+  if exists (select 1 from entries e where e.patient_id = p_patient and e.deleted_at is null
+               and e.type = 'insulin' and (e.ts at time zone t.tz)::date = t.lday) then
+    return jsonb_build_object('status', 'deja');
+  end if;
+  begin
+    d := nullif(replace(coalesce(s->>'dose', ''), ',', '.'), '')::numeric;
+  exception when others then d := null;
+  end;
+  if d is null or d <= 0 or d > 200 then return jsonb_build_object('status', 'sans-dose'); end if;
+  select user_id into owner from members where patient_id = p_patient and role = 'owner' limit 1;
+  insert into entries (id, patient_id, type, ts, dose, insulin_name, note, created_by)
+    values ('n' || replace(gen_random_uuid()::text, '-', ''), p_patient, 'insulin', now(), round(d, 1),
+            nullif(left(coalesce(s->>'insulin', ''), 80), ''), 'Noté depuis la notification', owner);
+  return jsonb_build_object('status', 'ok', 'dose', round(d, 1), 'insulin', coalesce(s->>'insulin', ''),
+                            'time', to_char(now() at time zone t.tz, 'HH24:MI'));
+end $$;
+
+-- « Dans 15 min » : le rappel revient un quart d'heure plus tard (6 fois par jour au plus)
+create or replace function public.snooze_alert(p_patient uuid, p_kind text, p_day date)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  s jsonb;
+  t record;
+begin
+  if p_kind not in ('ins', 'gly') then return jsonb_build_object('status', 'inconnu'); end if;
+  select settings into s from patients where id = p_patient;
+  if not found then return jsonb_build_object('status', 'inconnu'); end if;
+  select * into t from patient_today(coalesce(s, '{}'::jsonb));
+  if p_day is distinct from t.lday then return jsonb_build_object('status', 'expire'); end if;
+  if (select count(*) from push_snoozes where patient_id = p_patient and kind = p_kind and day = t.lday) >= 6 then
+    return jsonb_build_object('status', 'trop');
+  end if;
+  update push_snoozes set sent = true where patient_id = p_patient and kind = p_kind and not sent;
+  insert into push_snoozes (patient_id, kind, day, due_at) values (p_patient, p_kind, t.lday, now() + interval '15 minutes');
+  return jsonb_build_object('status', 'ok');
+end $$;
+
+revoke execute on function public.confirm_injection(uuid, date), public.snooze_alert(uuid, text, date),
+  public.patient_today(jsonb) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
 --  Calcul des alertes. p_now permet de tester à une heure donnée.
 --  Pour chaque carnet, à l'heure locale de la personne (réglage « tz ») :
 --   pour elle :  rappel glycémie, relance, rappel injection, relance,
@@ -65,8 +152,10 @@ grant execute on function public.save_push_subscription(text, text, text, text),
 --  Chaque alerte n'est envoyée qu'une fois (alerts_sent), et seulement
 --  dans les 3 h qui suivent l'heure prévue.
 -- ---------------------------------------------------------------------
+drop function if exists public.due_alerts(timestamptz);
 create or replace function public.due_alerts(p_now timestamptz default now())
-returns table (endpoint text, p256dh text, auth text, title text, body text, tag text, action text)
+returns table (endpoint text, p256dh text, auth text, title text, body text, tag text, action text,
+               pid uuid, lday_out date, aud text)
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 declare
@@ -85,9 +174,10 @@ declare
   has_jeun boolean;
   n_ins    int;
   val_txt  text;
+  sn       record;
 begin
   create temp table if not exists _due (
-    patient_id uuid, audience text, kind text, ref text, title text, body text, action text
+    patient_id uuid, audience text, kind text, ref text, title text, body text, action text, day date
   ) on commit drop;
   truncate _due;
 
@@ -138,6 +228,19 @@ begin
         'Avez-vous fait votre injection ? Si oui, notez-la dans l''application.', 'ins');
     end if;
 
+    -- Rappels repoussés avec « Dans 15 min » (seulement si ce n'est toujours pas fait)
+    for sn in select x.id, x.kind from push_snoozes x
+              where x.patient_id = p.id and not x.sent and x.due_at <= p_now and x.day = lday loop
+      update push_snoozes set sent = true where id = sn.id;
+      if sn.kind = 'ins' and n_ins = 0 then
+        insert into _due values (p.id, 'owner', 'snooze-ins', sn.id::text, '💉 Petit rappel : injection',
+          'Avez-vous fait votre injection' || dose_txt || ' ?', 'ins');
+      elsif sn.kind = 'gly' and not has_jeun then
+        insert into _due values (p.id, 'owner', 'snooze-gly', sn.id::text, '🩸 Petit rappel : glycémie',
+          'Pensez à mesurer votre glycémie à jeun.', 'gly');
+      end if;
+    end loop;
+
     -- Alertes pour les proches
     if n_ins = 0 and mins >= evening + greatest(late, 60) and mins < evening + greatest(late, 60) + 180 then
       insert into _due values (p.id, 'viewer', 'oubli-ins', lday::text,
@@ -166,8 +269,10 @@ begin
           'Cela fait 15 minutes : recontrôlez votre glycémie.', 'gly');
       end if;
     end loop;
+    update _due set day = lday where _due.patient_id = p.id;
   end loop;
 
+  delete from push_snoozes where created_at < p_now - interval '3 days';
   delete from alerts_sent where sent_at < p_now - interval '30 days';
 
   return query
@@ -177,7 +282,8 @@ begin
       on conflict do nothing
       returning alerts_sent.patient_id, alerts_sent.kind, alerts_sent.ref
     )
-    select ps.endpoint, ps.p256dh, ps.auth, d.title, d.body, d.kind || '-' || d.ref, d.action
+    select ps.endpoint, ps.p256dh, ps.auth, d.title, d.body, d.kind || '-' || d.ref, d.action,
+           d.patient_id, d.day, d.audience
     from ins
     join _due d on d.patient_id = ins.patient_id and d.kind = ins.kind and d.ref = ins.ref
     join members m on m.patient_id = d.patient_id

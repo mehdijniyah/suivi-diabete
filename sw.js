@@ -1,6 +1,6 @@
 /* Service worker : l'application fonctionne hors ligne.
    Réseau d'abord (pour toujours avoir la dernière version), cache en secours. */
-const CACHE = 'ilot-v6';
+const CACHE = 'ilot-v7';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './cloud.js', './demo.js', './vendor/supabase.js', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', e => {
@@ -23,21 +23,53 @@ self.addEventListener('fetch', e => {
   );
 });
 // Notification envoyée par le serveur (fonctionne téléphone verrouillé, application fermée)
+const ICON = { icon: 'icon-192.png', badge: 'badge-96.png' };
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Îlot', {
-    body: d.body || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || undefined,
-    renotify: !!d.tag, requireInteraction: true, vibrate: [300, 150, 300], data: { action: d.action || '' },
-  }));
+  const opts = {
+    ...ICON, body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, requireInteraction: true,
+    vibrate: [300, 150, 300], data: { action: d.action || '', token: d.token || '', api: d.api || '' },
+  };
+  // Boutons « C'est fait » / « Dans 15 min » (Android et montres connectées)
+  if (d.token && d.api && Array.isArray(d.actions)) opts.actions = d.actions.slice(0, 2);
+  e.waitUntil(self.registration.showNotification(d.title || 'Îlot', opts));
 });
 
-self.addEventListener('notificationclick', e => {
-  e.notification.close();
-  const action = e.notification.data && e.notification.data.action;
+function openApp(action){
   const url = './index.html' + (action ? '#' + action : '');
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     for (const c of list) { if ('focus' in c) { c.navigate(url); return c.focus(); } }
     return self.clients.openWindow(url);
-  }));
+  });
+}
+
+// Bouton touché sans ouvrir l'application : on prévient le serveur, puis on confirme par une notification
+async function quickAction(act, data){
+  const kind = data.action;
+  let r;
+  try {
+    const res = await fetch(data.api, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token: data.token, action: act }) });
+    r = await res.json();
+  } catch {
+    r = { title: 'Pas de connexion internet', message: kind === 'ins' ? 'Rien n\'a été enregistré. Touchez ici pour noter l\'injection.' : 'Touchez ici pour ouvrir Îlot.', open: true };
+  }
+  const notifyClients = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(list => list.forEach(c => c.postMessage({ type: 'ilot-refresh' })));
+  await notifyClients();
+  if (!r || !r.title) return;
+  await self.registration.showNotification(r.title, {
+    ...ICON, body: r.message || '', tag: 'ilot-confirmation', renotify: true, silent: !!r.quiet,
+    data: { action: r.open ? kind : '' },
+  });
+}
+
+self.addEventListener('notificationclick', e => {
+  const n = e.notification, data = n.data || {};
+  n.close();
+  if ((e.action === 'done' || e.action === 'snooze') && data.token && data.api) {
+    e.waitUntil(quickAction(e.action, data));
+    return;
+  }
+  e.waitUntil(openApp(e.action === 'gly' ? 'gly' : data.action));
 });

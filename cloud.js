@@ -326,6 +326,7 @@
   window.addEventListener('online', syncNow);
   window.addEventListener('offline', renderBadge);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.type === 'ilot-refresh') syncNow(); });
   setInterval(() => { if (!document.hidden) syncNow(); }, 5 * 60e3);
 
   function renderBadge() {
