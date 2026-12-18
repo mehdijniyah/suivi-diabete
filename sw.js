@@ -1,7 +1,7 @@
 /* Service worker : l'application fonctionne hors ligne.
    Réseau d'abord (pour toujours avoir la dernière version), cache en secours. */
-const CACHE = 'suivi-diabete-v3';
-const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './cloud.js', './vendor/supabase.js'];
+const CACHE = 'suivi-diabete-v4';
+const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './cloud.js', './vendor/supabase.js', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
@@ -22,6 +22,16 @@ self.addEventListener('fetch', e => {
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html')))
   );
 });
+// Notification envoyée par le serveur (fonctionne téléphone verrouillé, application fermée)
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Mon Suivi Diabète', {
+    body: d.body || '', icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || undefined,
+    renotify: !!d.tag, requireInteraction: true, vibrate: [300, 150, 300], data: { action: d.action || '' },
+  }));
+});
+
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const action = e.notification.data && e.notification.data.action;

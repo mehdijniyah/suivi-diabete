@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <script src="config.js"></script>
 <link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   :root{
@@ -230,9 +230,12 @@
     </div>
 
     <div class="card">
-      <h2>🔔 Notifications de l'application</h2>
-      <p class="muted">Rappels et relances quand l'application est ouverte ou en arrière-plan. Pour une alarme garantie, utilisez aussi l'agenda ci-dessus.</p>
+      <h2>🔔 Notifications</h2>
+      <p class="muted local-only">Rappels et relances quand l'application est ouverte ou en arrière-plan. Pour une alarme garantie, utilisez aussi l'agenda ci-dessus.</p>
+      <p class="muted cloud-only owner-only">Rappels, relances et recontrôle après une hypoglycémie arrivent même téléphone verrouillé et application fermée. Gardez aussi les alarmes de l'agenda en secours.</p>
+      <p class="muted viewer-only">Recevez une alerte si votre proche oublie son injection, fait une hypoglycémie ou note deux injections le même jour — même téléphone verrouillé.</p>
       <div id="notif-state" class="alert warn"></div>
+      <div id="push-state" class="cloud-only"></div>
       <div class="row">
         <button class="secondary" id="btn-notif">Activer</button>
         <button class="ghost" id="btn-notif-test">Tester</button>
@@ -384,7 +387,7 @@ let settings = { ...DEFAULTS, ...load(LS_SETTINGS, {}) };
 let LS_KEY = LS_ENTRIES;            // remplacé par la clé du carnet en mode en ligne
 const persist = () => save(LS_KEY, entries);
 /* Points d'accroche pour la synchronisation en ligne (cloud.js). Sans compte : rien ne se passe. */
-const Sync = { active:false, readOnly:false, added(){}, deleted(){}, settingsChanged(){}, restore(){ return false; }, viewerAlerts(){} };
+const Sync = { active:false, readOnly:false, pushActive:false, added(){}, deleted(){}, settingsChanged(){}, restore(){ return false; }, viewerAlerts(){}, permissionChanged(){} };
 
 const pad = n => String(n).padStart(2, '0');
 const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -740,12 +743,12 @@ function notifState(){
   el.textContent = p === 'granted' ? '✅ Notifications activées' : p === 'denied' ? 'Notifications bloquées : autorisez-les dans les réglages du navigateur.' : 'Notifications pas encore activées.';
   $('#btn-notif').hidden = p !== 'default';
 }
-$('#btn-notif').onclick = async () => { await Notification.requestPermission(); notifState(); };
+$('#btn-notif').onclick = async () => { await Notification.requestPermission(); notifState(); Sync.permissionChanged(); };
 $('#btn-notif-test').onclick = () => notify('🔔 Test', 'Les rappels fonctionnent !', '', true);
 
 async function notify(title, body, action, force){
   if (!('Notification' in window) || Notification.permission !== 'granted'){ if (force) toast('Activez d\'abord les notifications'); return; }
-  const opts = { body, icon:'icon.svg', badge:'icon.svg', tag: action || 'test', renotify:true, requireInteraction:true, vibrate:[300, 150, 300], data:{ action } };
+  const opts = { body, icon:'icon-192.png', badge:'badge-96.png', tag: action || 'test', renotify:true, requireInteraction:true, vibrate:[300, 150, 300], data:{ action } };
   try {
     const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
     if (reg) await reg.showNotification(title, opts); else new Notification(title, opts);
@@ -755,6 +758,7 @@ function minutesOf(t){ const [h, m] = t.split(':'); return +h * 60 + +m; }
 const CLOUD = !!(window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url && window.SUPABASE_CONFIG.anonKey);
 function checkReminders(){
   if (CLOUD && !Sync.active) return;          // en attente de connexion : on ne sait pas encore qui utilise le téléphone
+  if (Sync.pushActive) return;                 // le serveur envoie déjà rappels et alertes (même application fermée)
   if (Sync.readOnly){ Sync.viewerAlerts(); return; }
   const now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), today = dayKey(now);
   const sent = load(LS_NOTIFIED, {});

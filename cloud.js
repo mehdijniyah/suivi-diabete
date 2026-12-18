@@ -35,6 +35,8 @@
     if (/valid email|invalid email|Unable to validate email/i.test(m)) return 'Adresse email invalide.';
     if (/rate limit|too many|security purposes/i.test(m)) return 'Trop de tentatives. Patientez une minute puis réessayez.';
     if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Pas de connexion internet.';
+    if (/Registration failed|push service|AbortError/i.test(m)) return 'le service de notifications du téléphone a refusé l\'inscription';
+    if (/service worker indisponible/i.test(m)) return 'application pas encore prête, rouvrez-la';
     if (/Code invalide/i.test(m)) return 'Code invalide ou expiré. Demandez un nouveau code.';
     if (/Trop de codes/i.test(m)) return 'Trop de codes en attente : patientez qu\'ils soient utilisés.';
     return m || 'Une erreur est survenue.';
@@ -182,10 +184,14 @@
     LS_KEY = K.entries(st.pid);
     entries = load(LS_KEY, []);
     if (!load(K.setPending(st.pid), false)) applyPatient(m.patients);
+    // Le serveur envoie les rappels à l'heure locale de la personne suivie
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!Sync.readOnly && tz && settings.tz !== tz) { settings.tz = tz; save(LS_SETTINGS, settings); Sync.settingsChanged(); }
     fillSettings();
     show('today');
     renderAccount();
     subscribe();
+    ensurePush();
     if (!offline) syncNow();
   }
 
@@ -200,6 +206,7 @@
     const pend = entries.some(e => e.pending) || load(K.dels(st.pid), []).length;
     if (pend && !confirm('Certaines mesures ne sont pas encore envoyées (pas de connexion). Si vous vous déconnectez maintenant, elles seront perdues. Continuer ?')) return;
     if (st.channel) { sb.removeChannel(st.channel); st.channel = null; }
+    await dropPush();
     await sb.auth.signOut().catch(() => {});
     // On efface les données de ce téléphone (confidentialité)
     for (const m of st.memberships) ['entries', 'since', 'dels', 'setPending'].forEach(k => localStorage.removeItem(K[k](m.patient_id)));
@@ -375,6 +382,67 @@
         fire('hypo-' + g.id, `⚠️ Hypoglycémie de ${who}`, `${fmtG(g.value)} ${U().label} à ${hhmm(new Date(g.ts))}.`, '');
     }
   };
+
+  /* ---------------- Notifications push (téléphone fermé) ---------------- */
+  const VAPID = cfg.vapidPublicKey;
+  const LS_PUSH = 'sd.pushEndpoint';
+  const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+  const sameKey = (buf, b64) => { if (!buf) return false; const a = new Uint8Array(buf), b = b64u(b64); return a.length === b.length && a.every((x, i) => x === b[i]); };
+  const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('service worker indisponible')), 8000))]);
+  const pushSupported = () => !!(VAPID && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+  let pushProblem = '';
+
+  async function ensurePush() {
+    pushProblem = '';
+    if (!pushSupported() || Notification.permission !== 'granted') { Sync.pushActive = false; return renderPush(); }
+    try {
+      const reg = await swReady();
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && !sameKey(sub.options && sub.options.applicationServerKey, VAPID)) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+      const j = sub.toJSON();
+      const mark = st.user.id + ' ' + j.endpoint;
+      const { error } = await sb.rpc('save_push_subscription', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent });
+      if (error) {
+        // Hors ligne : si ce téléphone était déjà enregistré pour ce compte, le serveur continue d'envoyer
+        if (load(LS_PUSH, '') !== mark) throw error;
+      } else save(LS_PUSH, mark);
+      Sync.pushActive = true;
+    } catch (err) {
+      console.warn('Notifications push', err);
+      Sync.pushActive = false;
+      pushProblem = frError(err);
+    }
+    renderPush();
+  }
+
+  async function dropPush() {
+    try {
+      if (!pushSupported()) return;
+      const reg = await swReady();
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) { await sb.rpc('delete_push_subscription', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
+    } catch { /* hors ligne : l'abonnement sera remplacé à la prochaine connexion */ }
+    localStorage.removeItem(LS_PUSH);
+    Sync.pushActive = false;
+  }
+
+  function renderPush() {
+    const el = $('#push-state'); if (!el) return;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    let cls = 'warn', t;
+    if (!VAPID) t = '';
+    else if (!pushSupported()) t = ios && !installed
+      ? 'Sur iPhone : installez d\'abord l\'application (bouton Partager → « Sur l\'écran d\'accueil »), puis ouvrez-la depuis l\'icône pour activer les alertes.'
+      : 'Ce téléphone ou ce navigateur ne permet pas les alertes application fermée. Utilisez Chrome (Android) ou Safari (iPhone, iOS 16.4 ou plus).';
+    else if (Notification.permission === 'denied') { cls = 'bad'; t = 'Notifications bloquées : autorisez-les dans les réglages du téléphone pour ce site.'; }
+    else if (Notification.permission !== 'granted') t = 'Touchez « Activer » pour recevoir les alertes même téléphone fermé.';
+    else if (Sync.pushActive) { cls = 'ok'; t = '✅ Alertes actives, même téléphone verrouillé et application fermée.'; }
+    else { cls = 'bad'; t = 'Les alertes n\'ont pas pu être activées' + (pushProblem ? ' : ' + pushProblem : '.') + ' Réessayez avec une connexion internet.'; }
+    el.innerHTML = t ? `<div class="alert ${cls}">${esc(t)}</div>` : '';
+  }
+  Sync.permissionChanged = () => { if (st.pid) ensurePush(); };
 
   /* ---------------- Carte « Mon compte » ---------------- */
   async function renderAccount() {

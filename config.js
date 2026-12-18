@@ -8,4 +8,6 @@
 window.SUPABASE_CONFIG = {
   url: 'https://mcyibqwufihygaknwunx.supabase.co',
   anonKey: 'sb_publishable_Qs3SRwBuQV4fh93IKipqEA_pn7eNKPl',
+  // Clé publique des notifications push (la clé privée est uniquement dans les secrets Supabase)
+  vapidPublicKey: 'BLYnqD2U1ZYbEfoZBPKJAVnCn_GNlhKnX75uy5O57u46Tu6yB_39fbaovrHikQpKBEkB9TIX1T3sc-87HVmCrDE',
 };
