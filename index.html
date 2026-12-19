@@ -115,6 +115,12 @@
   nav button[aria-current="page"]{color:var(--brand-ink)}
   nav button[aria-current="page"] .pillwrap{background:var(--brand-soft)}
   body.auth-mode nav, body.booting nav{display:none}
+  .moved{position:fixed;inset:0;z-index:100;background:rgba(10,40,40,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+  .moved[hidden]{display:none}
+  .moved .box{background:#fff;border-radius:22px;padding:24px 20px calc(20px + env(safe-area-inset-bottom));max-width:520px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  .moved h2{margin:0 0 8px;font-size:1.35rem}
+  .moved p{margin:0 0 16px;color:var(--muted)}
+  .moved .addr{direction:ltr;font-weight:700;color:var(--brand-ink);word-break:break-all}
   /* Badge imposé par l'hébergeur (offre gratuite) : on lui laisse une bande sous la barre
      d'onglets au lieu de le laisser recouvrir « Rappels » et « Réglages ». Rien n'est masqué. */
   body.host-badge{--hb:58px;padding-bottom:calc(92px + var(--hb) + env(safe-area-inset-bottom))}
@@ -215,6 +221,14 @@
 </style>
 </head>
 <body>
+<div class="moved" id="moved" hidden role="dialog" aria-modal="true" aria-labelledby="moved-t">
+  <div class="box">
+    <h2 id="moved-t">📦 Îlot change d'adresse</h2>
+    <p>Touchez le bouton : la nouvelle adresse s'ouvre. Ajoutez-la sur l'écran d'accueil, connectez-vous et réactivez les notifications. Vos mesures sont conservées.</p>
+    <p class="addr" id="moved-addr" data-no-i18n></p>
+    <button class="big" id="moved-go">Ouvrir la nouvelle adresse</button>
+  </div>
+</div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a9d8f"/><stop offset="1" stop-color="#0b6b6b"/></linearGradient></defs>
   <symbol id="logo" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="url(#lg)"/><path fill="#fff" d="M256 92c-50 104.50000000000001 -100 148.20000000000002 -100 190a100 100 0 0 0 200 0c0 -41.8 -50 -85.5 -100 -190z"/><path d="M110 410q36-24 73 0t73 0 73 0 73 0" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/><path d="M150 452q26-17 53 0t53 0 53 0 53 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="18" stroke-linecap="round"/></symbol>
@@ -1081,6 +1095,19 @@ fillSettings(); render(); checkReminders(); handleHash();
 window.addEventListener('hashchange', handleHash);
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => window.I18N && I18N.set(b.dataset.lang));
 document.addEventListener('ilot-lang', () => { render(); if (window.Sync && Sync.langChanged) Sync.langChanged(); });
+// Ancienne adresse : on invite à ouvrir la nouvelle (les notifications de l'ancienne sont coupées
+// au moment du départ, pour ne pas les recevoir en double)
+(() => {
+  const c = window.SUPABASE_CONFIG || {};
+  if (!c.newOrigin || !(c.oldHosts || []).includes(location.hostname)) return;
+  const url = c.newOrigin.replace(/\/$/, '') + '/';
+  document.getElementById('moved-addr').textContent = url.replace(/^https:\/\//, '').replace(/\/$/, '');
+  document.getElementById('moved').hidden = false;
+  document.getElementById('moved-go').onclick = async () => {
+    try { if (window.Sync && Sync.dropPush) await Promise.race([Sync.dropPush(), new Promise(r => setTimeout(r, 3000))]); } catch {}
+    location.href = url;
+  };
+})();
 // Badge de l'hébergeur : quand il apparaît, la barre d'onglets lui laisse sa place (voir CSS .host-badge)
 (() => {
   const check = () => document.body.classList.toggle('host-badge', !!document.getElementById('nl-badge-frame'));

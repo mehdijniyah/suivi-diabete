@@ -9,5 +9,8 @@ window.SUPABASE_CONFIG = {
   url: 'https://mcyibqwufihygaknwunx.supabase.co',
   anonKey: 'sb_publishable_Qs3SRwBuQV4fh93IKipqEA_pn7eNKPl',
   // Clé publique des notifications push (la clé privée est uniquement dans les secrets Supabase)
+  // Déménagement de l'hébergement : sur l'ancienne adresse, un bandeau invite à ouvrir la nouvelle.
+  newOrigin: 'https://ilot-sante.pages.dev',
+  oldHosts: ['ilot-sante.netlify.app'],
   vapidPublicKey: 'BLYnqD2U1ZYbEfoZBPKJAVnCn_GNlhKnX75uy5O57u46Tu6yB_39fbaovrHikQpKBEkB9TIX1T3sc-87HVmCrDE',
 };

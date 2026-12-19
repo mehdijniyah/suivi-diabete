@@ -361,6 +361,7 @@
   }
 
   /* ---------------- Points d'accroche appelés par l'application ---------------- */
+  Sync.dropPush = dropPush;
   Sync.added = e => { if (!Sync.active || Sync.readOnly) return; e.pending = true; syncSoon(); };
   Sync.deleted = id => {
     if (!Sync.active || Sync.readOnly) return;

@@ -12,6 +12,10 @@
 
   // ---------- Textes exacts ----------
   const EX = {
+    // Déménagement
+    "Îlot change d'adresse": "Îlot بدّل العنوان",
+    "Touchez le bouton : la nouvelle adresse s'ouvre. Ajoutez-la sur l'écran d'accueil, connectez-vous et réactivez les notifications. Vos mesures sont conservées.": "ورّكو على البوطونة: غادي يتحلّ العنوان الجديد. زيدوه فالشاشة الرئيسية، دخلو للحساب ورجعو شعلو الإشعارات. القياسات ديالكم محفوظة.",
+    "Ouvrir la nouvelle adresse": "حلّ العنوان الجديد",
     // Marque, connexion
     "Prendre soin, ensemble": "نتهلاو فبعضياتنا",
     "Chargement…": "كيتحمّل…", "Chargement": "كيتحمّل",
