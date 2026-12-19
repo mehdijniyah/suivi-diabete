@@ -172,6 +172,7 @@ declare
   alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   c text;
   i int;
+  b bytea;
 begin
   if not public.is_owner(p_patient) then raise exception 'Accès refusé'; end if;
   delete from invites where patient_id = p_patient and (used_at is not null or expires_at < now());
@@ -179,9 +180,13 @@ begin
     raise exception 'Trop de codes en attente';
   end if;
   loop
+    -- gen_random_uuid() est intégré à Postgres (aléatoire cryptographique) :
+    -- pas besoin de l'extension pgcrypto, rangée dans un autre schéma sur Supabase.
+    -- 32 symboles : chaque octet % 32 donne une répartition uniforme.
     c := '';
-    for i in 1..6 loop
-      c := c || substr(alphabet, 1 + (get_byte(gen_random_bytes(1), 0) % length(alphabet)), 1);
+    b := uuid_send(gen_random_uuid());
+    for i in 0..5 loop
+      c := c || substr(alphabet, 1 + (get_byte(b, i) % length(alphabet)), 1);
     end loop;
     begin
       insert into invites (code, patient_id, created_by) values (c, p_patient, auth.uid());
