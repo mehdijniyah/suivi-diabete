@@ -115,6 +115,12 @@
   nav button[aria-current="page"]{color:var(--brand-ink)}
   nav button[aria-current="page"] .pillwrap{background:var(--brand-soft)}
   body.auth-mode nav, body.booting nav{display:none}
+  /* Badge imposé par l'hébergeur (offre gratuite) : on lui laisse une bande sous la barre
+     d'onglets au lieu de le laisser recouvrir « Rappels » et « Réglages ». Rien n'est masqué. */
+  body.host-badge{--hb:58px;padding-bottom:calc(92px + var(--hb) + env(safe-area-inset-bottom))}
+  body.host-badge nav{bottom:var(--hb);padding-bottom:6px}
+  body.host-badge nav::after{content:"";position:absolute;left:0;right:0;top:100%;height:calc(var(--hb) + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--line)}
+  body.host-badge .toast{bottom:calc(96px + var(--hb) + env(safe-area-inset-bottom))}
 
   .view{display:none}
   .view.active{display:block;animation:fade .18s ease-out}
@@ -1075,6 +1081,12 @@ fillSettings(); render(); checkReminders(); handleHash();
 window.addEventListener('hashchange', handleHash);
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => window.I18N && I18N.set(b.dataset.lang));
 document.addEventListener('ilot-lang', () => { render(); if (window.Sync && Sync.langChanged) Sync.langChanged(); });
+// Badge de l'hébergeur : quand il apparaît, la barre d'onglets lui laisse sa place (voir CSS .host-badge)
+(() => {
+  const check = () => document.body.classList.toggle('host-badge', !!document.getElementById('nl-badge-frame'));
+  new MutationObserver(check).observe(document.body, { childList: true });
+  check();
+})();
 </script>
 <script src="vendor/supabase.js"></script>
 <script src="demo.js"></script>
