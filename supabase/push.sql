@@ -187,6 +187,31 @@ declare
   sctx     text;
   lab      text;
   lab_ar   text;
+  stk      jsonb;
+  st_since timestamptz;
+  used     numeric;
+  tot      numeric;
+  perday   numeric;
+  rate     numeric;
+  n_left   int;
+  dleft    int;
+  lv       int;
+  jtx      text;
+  atx      text;
+  ex       record;
+  last_d   date;
+  due_d    date;
+  over_m   int;
+  lowv     int;
+  highv    int;
+  avg_j    numeric;
+  n_j      int;
+  n_ok     int;
+  n_days   int;
+  n_hypo   int;
+  avg_txt  text;
+  sum_fr   text;
+  sum_ar   text;
 begin
   create temp table if not exists _due (
     patient_id uuid, audience text, kind text, ref text, title text, body text, action text, day date,
@@ -333,6 +358,114 @@ begin
         '🩸 عاودو قيسو السكر', 'دازت 15 دقيقة: عاودو قيسو السكر.');
       end if;
     end loop;
+    -- Matériel et examens : notifications seulement en journée (10:00–21:00), une par seuil
+    if mins >= 600 and mins < 1260 then
+      stk := s->'stock';
+      if jsonb_typeof(stk) = 'object' and coalesce(stk->>'since', '') ~ '^\d+$' then
+        st_since := to_timestamp((stk->>'since')::bigint / 1000.0);
+        -- Insuline : unités restantes = stylos neufs × contenance + stylo en cours − (dose + 2 de purge) par injection
+        if coalesce(stk->>'perPen', '') ~ '^\d+$' and (coalesce(stk->>'pens', '') ~ '^\d+$' or coalesce(stk->>'cur', '') ~ '^\d+$') then
+          select coalesce(sum(coalesce(e.dose, 0) + 2), 0) into used from entries e
+            where e.patient_id = p.id and e.deleted_at is null and e.type = 'insulin' and e.ts > st_since;
+          tot := coalesce(nullif(stk->>'pens', '')::int, 0) * (stk->>'perPen')::int + coalesce(nullif(stk->>'cur', '')::int, 0) - used;
+          perday := case when replace(coalesce(s->>'dose', ''), ',', '.') ~ '^\d+(\.\d+)?$' then replace(s->>'dose', ',', '.')::numeric + 2 end;
+          if perday is null or perday <= 0 then
+            select greatest(coalesce(sum(coalesce(e.dose, 0) + 2), 0) / 14.0, 1) into perday from entries e
+              where e.patient_id = p.id and e.deleted_at is null and e.type = 'insulin' and e.ts >= p_now - interval '14 days';
+          end if;
+          dleft := case when tot > 0 then floor(tot / perday)::int else 0 end;
+          lv := case when dleft <= 2 then 2 when dleft <= 7 then 7 end;
+          if lv is not null then
+            jtx := dleft || ' jour' || case when dleft > 1 then 's' else '' end;
+            atx := dleft || ' ' || case when dleft between 3 and 10 then 'أيام' else 'يوم' end;
+            insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values
+              (p.id, 'owner', 'stock-ins', (stk->>'since') || '-' || lv, '💉 Insuline bientôt épuisée',
+               'Il reste environ ' || jtx || ' d''insuline. Pensez à passer à la pharmacie.', 'stock',
+               '💉 الأنسولين قريب يسالي', 'باقي تقريبا ' || atx || ' ديال الأنسولين. دوزو للفرمسيان.'),
+              (p.id, 'viewer', 'stock-ins-v', (stk->>'since') || '-' || lv, '💉 Insuline de ' || who || ' bientôt épuisée',
+               'Il lui reste environ ' || jtx || ' d''insuline. Un passage à la pharmacie ?', 'stock',
+               '💉 الأنسولين ديال ' || who_ar || ' قريب يسالي', 'باقي ليها تقريبا ' || atx || ' ديال الأنسولين. شي دورة للفرمسيان؟');
+          end if;
+        end if;
+        -- Bandelettes (1 par mesure) et aiguilles (1 par injection)
+        for ex in select * from (values ('strips', 'glucose', '🩸', 'Bandelettes', 'bandelettes', 'الشرائط'),
+                                        ('needles', 'insulin', '🪡', 'Aiguilles', 'aiguilles', 'الإبر ديال الستيلو')) as x(k, typ, emo, cap, low, ar) loop
+          continue when coalesce(stk->>ex.k, '') !~ '^\d+$';
+          select count(*) into n_left from entries e
+            where e.patient_id = p.id and e.deleted_at is null and e.type = ex.typ and e.ts > st_since;
+          n_left := greatest((stk->>ex.k)::int - n_left, 0);
+          select greatest(count(*) / 14.0, 1) into rate from entries e
+            where e.patient_id = p.id and e.deleted_at is null and e.type = ex.typ and e.ts >= p_now - interval '14 days';
+          dleft := floor(n_left / rate)::int;
+          lv := case when dleft <= 2 then 2 when dleft <= 7 then 7 end;
+          continue when lv is null;
+          jtx := dleft || ' jour' || case when dleft > 1 then 's' else '' end;
+          atx := dleft || ' ' || case when dleft between 3 and 10 then 'أيام' else 'يوم' end;
+          insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values
+            (p.id, 'owner', 'stock-' || ex.k, (stk->>'since') || '-' || lv, ex.emo || ' ' || ex.cap || ' bientôt épuisées',
+             'Il reste ' || n_left || ' ' || ex.low || ' (environ ' || jtx || '). Pensez à passer à la pharmacie.', 'stock',
+             ex.emo || ' ' || ex.ar || ' قريب يساليو', 'باقي ' || n_left || ' (تقريبا ' || atx || '). دوزو للفرمسيان.'),
+            (p.id, 'viewer', 'stock-' || ex.k || '-v', (stk->>'since') || '-' || lv, ex.emo || ' ' || ex.cap || ' de ' || who || ' bientôt épuisées',
+             'Il lui reste ' || n_left || ' ' || ex.low || ' (environ ' || jtx || ').', 'stock',
+             ex.emo || ' ' || ex.ar || ' ديال ' || who_ar || ' قريب يساليو', 'باقي ليها ' || n_left || ' (تقريبا ' || atx || ').');
+        end loop;
+      end if;
+
+      -- Examens : à la date prévue (dernier + 3 mois ou 1 an), puis un rappel par mois tant que ce n'est pas noté
+      for ex in select * from (values ('a1c', 3, 'HbA1c', 'HbA1c'), ('fo', 12, 'Fond d''œil', 'فحص قاع العين'),
+                                      ('pieds', 12, 'Examen des pieds', 'فحص الرجلين'), ('dents', 12, 'Dentiste', 'طبيب السنان'),
+                                      ('reins', 12, 'Bilan des reins', 'تحاليل الكلاوي')) as x(id, m, fr, ar) loop
+        last_d := null;
+        if ex.id = 'a1c' then
+          if jsonb_typeof(s->'med'->'a1c') = 'array' then
+            select max((x->>'d')::date) into last_d from jsonb_array_elements(s->'med'->'a1c') x
+              where jsonb_typeof(x) = 'object' and coalesce(x->>'d', '') ~ '^\d{4}-\d{2}-\d{2}$';
+          end if;
+        elsif coalesce(s->'med'->'last'->>ex.id, '') ~ '^\d{4}-\d{2}-\d{2}$' then
+          last_d := (s->'med'->'last'->>ex.id)::date;
+        end if;
+        continue when last_d is null;
+        due_d := (last_d + make_interval(months => ex.m))::date;
+        continue when lday < due_d;
+        over_m := (extract(year from age(lday, due_d)) * 12 + extract(month from age(lday, due_d)))::int;
+        insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values
+          (p.id, 'owner', 'exam-' || ex.id, last_d || '-' || over_m, '📅 Rendez-vous à prévoir',
+           ex.fr || ' : dernier contrôle il y a ' || case when ex.m = 3 then 'plus de 3 mois' else 'plus d''un an' end || '. Pensez à prendre rendez-vous.', 'medical',
+           '📅 موعد خاصو يتبرمج', ex.ar || ': آخر فحص فات عليه أكثر من ' || case when ex.m = 3 then '3 شهور' else 'عام' end || '. خدو موعد.'),
+          (p.id, 'viewer', 'exam-' || ex.id || '-v', last_d || '-' || over_m, '📅 ' || who || ' : rendez-vous à prévoir',
+           ex.fr || ' : dernier contrôle il y a ' || case when ex.m = 3 then 'plus de 3 mois' else 'plus d''un an' end || '.', 'medical',
+           '📅 ' || who_ar || ': موعد خاصو يتبرمج', ex.ar || ': آخر فحص فات عليه أكثر من ' || case when ex.m = 3 then '3 شهور' else 'عام' end || '.');
+      end loop;
+    end if;
+
+    -- Résumé de la semaine : le dimanche à partir de 18:00, s'il y a eu des saisies
+    if extract(isodow from lnow) = 7 and mins >= 1080 and mins < 1260 then
+      lowv := coalesce(nullif(s->>'low', '')::int, 80);
+      highv := coalesce(nullif(s->>'high', '')::int, 130);
+      select avg(e.value), count(*), count(*) filter (where e.value between lowv and highv) into avg_j, n_j, n_ok
+        from entries e where e.patient_id = p.id and e.deleted_at is null and e.type = 'glucose' and e.ctx = 'jeun'
+          and (e.ts at time zone tz)::date > lday - 7 and (e.ts at time zone tz)::date <= lday;
+      select count(distinct (e.ts at time zone tz)::date) into n_days
+        from entries e where e.patient_id = p.id and e.deleted_at is null and e.type = 'insulin'
+          and (e.ts at time zone tz)::date > lday - 7 and (e.ts at time zone tz)::date <= lday;
+      select count(*) into n_hypo
+        from entries e where e.patient_id = p.id and e.deleted_at is null and e.type = 'glucose' and e.value < 70
+          and (e.ts at time zone tz)::date > lday - 7 and (e.ts at time zone tz)::date <= lday;
+      if n_j + n_days > 0 then
+        avg_txt := case s->>'unit'
+          when 'mgdL' then round(avg_j)::text || ' mg/dL'
+          when 'mmol' then replace(round(avg_j / 18.016, 1)::text, '.', ',') || ' mmol/L'
+          else replace(to_char(avg_j / 100.0, 'FM0.00'), '.', ',') || ' g/L' end;
+        sum_fr := case when n_j > 0 then 'À jeun : moyenne ' || avg_txt || ' (' || n_ok || '/' || n_j || ' dans l''objectif)' else 'À jeun : aucune mesure' end
+                  || ' · Injections : ' || n_days || '/7 · Hypos : ' || n_hypo;
+        sum_ar := case when n_j > 0 then 'على الريق: المعدل ' || avg_txt || ' (' || n_ok || '/' || n_j || ' فالهدف)' else 'على الريق: حتى قيسة' end
+                  || ' · الإبر: ' || n_days || '/7 · هبوط السكر: ' || n_hypo;
+        insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values
+          (p.id, 'owner', 'resume', to_char(lday, 'IYYY-IW'), '📊 Votre semaine', sum_fr, 'history', '📊 السيمانة ديالكم', sum_ar),
+          (p.id, 'viewer', 'resume-v', to_char(lday, 'IYYY-IW'), '📊 La semaine de ' || who, sum_fr, 'history', '📊 السيمانة ديال ' || who_ar, sum_ar);
+      end if;
+    end if;
+
     update _due set day = lday where _due.patient_id = p.id;
   end loop;
 
