@@ -15,7 +15,6 @@
     // Autres moments de mesure
     "Autres mesures du jour": "قياسات أخرى ديال اليوم", "Autres mesures de glycémie": "قياسات أخرى ديال السكر",
     "Cochez seulement les moments demandés par votre médecin. Un rappel arrive à l'heure choisie, puis une relance si la mesure n'est pas notée.": "ختارو غير الأوقات اللي طلب منكم الطبيب. غادي يجيكم تذكير فالوقت اللي ختاريتو، ومن بعد تذكير آخر إلا ما تسجلاتش القيسة.",
-    "Ajoute les rappels dans l'agenda du téléphone, une alarme par jour pour chacun.": "كتزيد التذكيرات فأجندة التيليفون، منبه واحد فالنهار لكل واحد.",
     "Avant le déjeuner": "قبل الغدا", "2 h après le déjeuner": "ساعتين من بعد الغدا",
     "Avant le dîner": "قبل العشا", "2 h après le dîner": "ساعتين من بعد العشا", "Au coucher": "قبل النعاس",
     "C'est l'heure de mesurer votre glycémie.": "وقت تقيسو السكر.",
@@ -85,7 +84,7 @@
     "Heures des rappels": "أوقات التذكير", "Glycémie (matin)": "السكر (الصباح)", "Insuline (soir)": "الأنسولين (الليل)",
     "Relancer si oublié après": "عاود فكّر إلا تنسا من بعد", "30 minutes": "30 دقيقة", "1 heure": "ساعة", "2 heures": "ساعتين", "Ne pas relancer": "ما تعاودش",
     "Alarmes de secours": "منبهات الاحتياط",
-    "Ajoute 2 alarmes quotidiennes dans l'agenda du téléphone. Elles sonnent même sans internet, application fermée.": "كيزيد جوج منبهات كل نهار فالأجندة ديال التيليفون. كيصونيو حتى بلا أنترنيت والتطبيق مسدود.",
+    "Ajoute les rappels dans l'agenda du téléphone, une alarme par jour pour chacun. Elles sonnent même sans internet, application fermée.": "كيزيد التذكيرات فالأجندة ديال التيليفون، منبه واحد كل نهار لكل واحد. كيصونيو حتى بلا أنترنيت والتطبيق مسدود.",
     "Ajouter à l'agenda": "زيد للأجندة", "Ouvrez le fichier pour l'ajouter à l'agenda": "حلّو الملف باش يتزاد للأجندة",
     "Les rappels fonctionnent !": "التذكير خدام!", "Test": "تجربة", "Activez d'abord les notifications": "شعلو الإشعارات أولاً",
     "Sur iPhone : installez d'abord l'application (bouton Partager → « Sur l'écran d'accueil »), puis ouvrez-la depuis l'icône pour activer les alertes.": "فالآيفون: ثبتو التطبيق أولاً (Partager → « Sur l'écran d'accueil »)، ومن بعد حلّوه من الأيقونة باش تشعلو التنبيهات.",
@@ -114,7 +113,7 @@
     "Proche retiré": "تحيد القريب", "Invitation copiée : collez-la dans un SMS ou WhatsApp": "الدعوة تنسخات: لصقوها فـ SMS ولا واتساب",
     "Liste indisponible hors ligne.": "اللائحة ما كايناش بلا أنترنيت.", "Aucun proche pour l'instant.": "حتى قريب حتى لدابا.",
     // Navigation
-    "Historique": "السجل", "Rappels": "التذكير", "Réglages": "الإعدادات", "Navigation principale": "القائمة الرئيسية",
+    "Historique": "السجل", "Repas": "الماكلة", "Rappels": "التذكير", "Réglages": "الإعدادات", "Navigation principale": "القائمة الرئيسية",
     // Saisies
     "Ma glycémie": "السكر ديالي", "Corriger la glycémie": "صحّح السكر", "Résultat (": "النتيجة (", "Moment": "الوقت",
     "Date": "التاريخ", "Heure": "الساعة", "Note": "ملاحظة", "(facultatif)": "(اختياري)", "Annuler": "إلغاء", "Enregistrer": "حفظ",

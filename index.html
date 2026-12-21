@@ -77,6 +77,20 @@
   .slot-set input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--brand)}
   .slot-set input[type=time]{width:auto;flex:none}
   .slot-set input[type=time]:disabled{opacity:.45}
+  .plate{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+  .plate li{background:var(--bg);border-radius:12px;padding:10px 12px}
+  .dish{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px;background:#fff}
+  .dishes .dish:first-child{margin-top:0}
+  .dish.limit{background:#fffaf0}
+  .dish-head{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+  .dish-emo{font-size:2rem;line-height:1;flex:none}
+  .dish h3{margin:0;font-size:1.08rem}
+  .dish-ar{display:block;color:var(--muted);font-size:.95rem}
+  .dish-when{display:block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--brand)}
+  .dish p{margin:6px 0 0}
+  .meal-chips{margin:0 0 12px;scroll-margin-top:12px}
+  .meal-note{font-size:.9rem;text-align:center;margin:4px 8px 16px}
+  [dir=rtl] .dish-when{letter-spacing:0}
   .when-tag{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--brand)}
   .is-ins .when-tag{color:var(--ins)}
 
@@ -129,6 +143,8 @@
   nav button[aria-current="page"]{color:var(--brand-ink)}
   nav button[aria-current="page"] .pillwrap{background:var(--brand-soft)}
   body.auth-mode nav, body.booting nav{display:none}
+  nav button{font-size:.74rem;padding:4px 1px;flex:1 1 auto}
+  nav button .pillwrap{width:54px}
   .moved{position:fixed;inset:0;z-index:100;background:rgba(10,40,40,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px}
   .moved[hidden]{display:none}
   .moved .box{background:#fff;border-radius:22px;padding:24px 20px calc(20px + env(safe-area-inset-bottom));max-width:520px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)}
@@ -277,6 +293,7 @@
   <symbol id="i-steth" viewBox="0 0 24 24"><path d="M5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 12 0V4a2 2 0 0 0-2-2h-1"/><path d="M8 15v1a6 6 0 0 0 12 0v-4"/><circle cx="20" cy="10" r="2"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-meal" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
 </svg>
 
@@ -415,6 +432,10 @@
   </section>
 
   <!-- ========== RAPPELS ========== -->
+  <section class="view" id="v-meals" aria-label="Repas">
+    <div id="meals-root" data-no-i18n></div>
+  </section>
+
   <section class="view" id="v-reminders" aria-label="Rappels">
     <div class="card">
       <h2><svg class="ic"><use href="#i-bell"/></svg>Notifications</h2>
@@ -534,6 +555,7 @@
 <nav aria-label="Navigation principale">
   <button data-view="today" aria-current="page"><span class="pillwrap"><svg class="ic"><use href="#i-home"/></svg></span>Aujourd'hui</button>
   <button data-view="history"><span class="pillwrap"><svg class="ic"><use href="#i-chart"/></svg></span>Historique</button>
+  <button data-view="meals"><span class="pillwrap"><svg class="ic"><use href="#i-meal"/></svg></span>Repas</button>
   <button data-view="reminders"><span class="pillwrap"><svg class="ic"><use href="#i-bell"/></svg></span>Rappels</button>
   <button data-view="settings"><span class="pillwrap"><svg class="ic"><use href="#i-sliders"/></svg></span>Réglages</button>
 </nav>
@@ -1174,6 +1196,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden){ ren
 /* ============ Démarrage ============ */
 function render(){
   renderToday();
+  if (window.Meals && $('#v-meals').classList.contains('active')) Meals.render();
   if ($('#v-history').classList.contains('active')) renderHistory();
   notifState();
 }
@@ -1212,5 +1235,6 @@ document.addEventListener('ilot-lang', () => { render(); if (window.Sync && Sync
 <script src="vendor/supabase.js"></script>
 <script src="demo.js"></script>
 <script src="cloud.js"></script>
+<script src="repas.js"></script>
 </body>
 </html>
