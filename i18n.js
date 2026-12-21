@@ -56,6 +56,8 @@
     "Un peu basse": "نازل شوية", "Au-dessus de l'objectif": "فوق الهدف", "Dans l'objectif": "فالهدف",
     "Hypoglycémie.": "هبوط السكر.",
     "Prenez tout de suite 15 g de sucre rapide (3 morceaux de sucre ou 1 petit verre de jus de fruit), puis recontrôlez dans 15 minutes. Si vous ne vous sentez pas bien ou si cela ne remonte pas, appelez le 15 (ou le 112).": "كولو دابا 15 غرام ديال السكر السريع (3 ديال القوالب ديال السكر ولا كاس صغير ديال العصير)، وعاودو قيسو من بعد 15 دقيقة. إلا ما حسيتوش براسكم مزيان ولا السكر ما طلعش، عيطو على 15 (ولا 112).",
+    "Prenez tout de suite 15 g de sucre rapide (3 morceaux de sucre ou 1 petit verre de jus de fruit), puis recontrôlez dans 15 minutes. Si vous ne vous sentez pas bien ou si cela ne remonte pas, appelez le 141 (SAMU) ou le 15 (protection civile).": "كولو دابا 15 غرام ديال السكر السريع (3 ديال القوالب ديال السكر ولا كاس صغير ديال العصير)، وعاودو قيسو من بعد 15 دقيقة. إلا ما حسيتوش براسكم مزيان ولا السكر ما طلعش، عيطو على 141 (SAMU) ولا 15 (الوقاية المدنية).",
+    "Pays de la personne suivie": "البلاد ديال المريض", "Les rappels arrivent à l'heure de ce pays.": "التذكيرات كيجيو بالوقت ديال هاد البلاد.", "Maroc": "المغرب", "France": "فرنسا",
     "Glycémie très élevée.": "السكر طالع بزاف.",
     "Buvez de l'eau et recontrôlez plus tard. Si cela se répète ou si vous vous sentez mal (soif intense, vomissements, fatigue), contactez votre médecin.": "شربو الما وعاودو قيسو من بعد. إلا تعاودات ولا حسيتو براسكم عيانين (عطش بزاف، الترجيع، العيا)، اتصلو بالطبيب.",
     "Au-dessus de l'objectif. Si cela se répète plusieurs jours de suite, parlez-en à votre médecin.": "فوق الهدف. إلا تعاودات بزاف ديال الأيام متتابعين، هضرو مع الطبيب.",

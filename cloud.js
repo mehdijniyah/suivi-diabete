@@ -184,9 +184,11 @@
     LS_KEY = K.entries(st.pid);
     entries = load(LS_KEY, []);
     if (!load(K.setPending(st.pid), false)) applyPatient(m.patients);
-    // Le serveur envoie les rappels à l'heure locale de la personne suivie
+    // Le serveur envoie les rappels à l'heure locale de la personne suivie. On ne prend l'heure du téléphone
+    // que la première fois : sinon un proche connecté depuis un autre pays décalerait ses rappels
+    // (le pays se change dans Rappels).
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!Sync.readOnly && tz && settings.tz !== tz) { settings.tz = tz; save(LS_SETTINGS, settings); Sync.settingsChanged(); }
+    if (!Sync.readOnly && tz && !settings.tz) { settings.tz = tz; save(LS_SETTINGS, settings); Sync.settingsChanged(); }
     fillSettings();
     show('today');
     renderAccount();
@@ -419,7 +421,9 @@
     try {
       const reg = await swReady();
       let sub = await reg.pushManager.getSubscription();
-      if (sub && !sameKey(sub.options && sub.options.applicationServerKey, VAPID)) { await sub.unsubscribe(); sub = null; }
+      const key = sub && sub.options && sub.options.applicationServerKey;
+      // Clé illisible (certains navigateurs) : on garde l'abonnement au lieu d'en recréer un à chaque ouverture
+      if (key && !sameKey(key, VAPID)) { await sub.unsubscribe(); sub = null; }
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
       const j = sub.toJSON();
       const lang = window.I18N ? I18N.lang : 'fr';
@@ -428,7 +432,12 @@
       if (error) {
         // Hors ligne : si ce téléphone était déjà enregistré pour ce compte, le serveur continue d'envoyer
         if (!String(load(LS_PUSH, '')).startsWith(st.user.id + ' ' + j.endpoint)) throw error;
-      } else save(LS_PUSH, mark);
+      } else {
+        // Ce téléphone a changé d'adresse d'envoi : on retire l'ancienne pour ne pas recevoir en double
+        const [uid0, old] = String(load(LS_PUSH, '')).split(' ');
+        save(LS_PUSH, mark);
+        if (old && old !== j.endpoint && uid0 === st.user.id) await sb.rpc('delete_push_subscription', { p_endpoint: old });
+      }
       Sync.pushActive = true;
     } catch (err) {
       console.warn('Notifications push', err);

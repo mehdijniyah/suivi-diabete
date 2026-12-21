@@ -489,6 +489,9 @@
         <div><label for="t-morning">Glycémie (matin)</label><input type="time" id="t-morning"></div>
         <div><label for="t-evening">Insuline (soir)</label><input type="time" id="t-evening"></div>
       </div>
+      <label for="t-tz">Pays de la personne suivie</label>
+      <select id="t-tz"></select>
+      <p class="muted" style="margin:6px 0 0">Les rappels arrivent à l'heure de ce pays.</p>
       <label for="t-late">Relancer si oublié après</label>
       <select id="t-late">
         <option value="30">30 minutes</option>
@@ -734,7 +737,7 @@ function level(mg){
   return { cls:'ok', txt:'Dans l\'objectif' };
 }
 function adviceHTML(mg){
-  if (mg < HYPO) return box('bad', 'alert', `<b>Hypoglycémie.</b> Prenez tout de suite 15 g de sucre rapide (3 morceaux de sucre ou 1 petit verre de jus de fruit), puis recontrôlez dans 15 minutes. Si vous ne vous sentez pas bien ou si cela ne remonte pas, appelez le 15 (ou le 112).`);
+  if (mg < HYPO) return box('bad', 'alert', `<b>Hypoglycémie.</b> Prenez tout de suite 15 g de sucre rapide (3 morceaux de sucre ou 1 petit verre de jus de fruit), puis recontrôlez dans 15 minutes. Si vous ne vous sentez pas bien ou si cela ne remonte pas, appelez ${settings.tz === 'Africa/Casablanca' ? 'le 141 (SAMU) ou le 15 (protection civile)' : 'le 15 (ou le 112)'}.`);
   if (mg >= HYPER) return box('bad', 'alert', `<b>Glycémie très élevée.</b> Buvez de l'eau et recontrôlez plus tard. Si cela se répète ou si vous vous sentez mal (soif intense, vomissements, fatigue), contactez votre médecin.`);
   if (mg > settings.high) return box('warn', 'info', `Au-dessus de l'objectif. Si cela se répète plusieurs jours de suite, parlez-en à votre médecin.`);
   if (mg < settings.low) return box('warn', 'info', `Un peu basse. Restez attentive aux signes de malaise (sueurs, tremblements).`);
@@ -1074,6 +1077,10 @@ function fillSettings(){
   $('#unit-hint').textContent = `En ${U().label}.`;
   $('#t-morning').value = settings.morning; $('#t-evening').value = settings.evening; $('#t-late').value = settings.late;
   document.querySelectorAll('.unit-label').forEach(x => x.textContent = U().label);
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone, tz = settings.tz || here;
+  const zones = { 'Africa/Casablanca':'Maroc', 'Europe/Paris':'France' };
+  for (const z of [here, tz]) if (z && !zones[z]) zones[z] = z.replace(/_/g, ' ');
+  $('#t-tz').innerHTML = Object.entries(zones).map(([z, n]) => `<option value="${esc(z)}"${z === tz ? ' selected' : ''}>${esc(n)}</option>`).join('');
   $('#slot-settings').innerHTML = SLOTS.map(sl => {
     const c = (settings.slots && settings.slots[sl.id]) || {};
     return `<div class="slot-set"><label><input type="checkbox" data-slot-on="${sl.id}"${c.on ? ' checked' : ''}>${sl.label}</label>`
@@ -1102,6 +1109,7 @@ bindSetting('#s-high', 'high', v => Math.round(U().from(parseNum(v))) || DEFAULT
 bindSetting('#t-morning', 'morning');
 bindSetting('#t-evening', 'evening');
 bindSetting('#t-late', 'late', v => +v);
+bindSetting('#t-tz', 'tz');
 
 function download(name, content, type){
   const a = document.createElement('a');
