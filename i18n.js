@@ -113,7 +113,7 @@
     "Proche retiré": "تحيد القريب", "Invitation copiée : collez-la dans un SMS ou WhatsApp": "الدعوة تنسخات: لصقوها فـ SMS ولا واتساب",
     "Liste indisponible hors ligne.": "اللائحة ما كايناش بلا أنترنيت.", "Aucun proche pour l'instant.": "حتى قريب حتى لدابا.",
     // Navigation
-    "Historique": "السجل", "Repas": "الماكلة", "Rappels": "التذكير", "Réglages": "الإعدادات", "Navigation principale": "القائمة الرئيسية",
+    "Historique": "السجل", "Afficher le mot de passe": "بيّن كلمة السر", "Masquer le mot de passe": "خبّي كلمة السر", "Repas": "الماكلة", "Rappels": "التذكير", "Réglages": "الإعدادات", "Navigation principale": "القائمة الرئيسية",
     // Saisies
     "Ma glycémie": "السكر ديالي", "Corriger la glycémie": "صحّح السكر", "Résultat (": "النتيجة (", "Moment": "الوقت",
     "Date": "التاريخ", "Heure": "الساعة", "Note": "ملاحظة", "(facultatif)": "(اختياري)", "Annuler": "إلغاء", "Enregistrer": "حفظ",

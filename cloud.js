@@ -96,7 +96,7 @@
         await afterLogin(data.user);
       }
     } catch (err) { msg('#auth-msg', frError(err)); }
-    finally { busy(btn, false, label); if (authMode !== 'newpass') $('#a-pass').value = ''; }
+    finally { busy(btn, false, label); if (authMode !== 'newpass') $('#a-pass').value = ''; if (window.setPwVisible) setPwVisible(false); }
   };
 
   function showAuth(mode = 'login') {
