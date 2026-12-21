@@ -182,6 +182,11 @@ declare
   n_ins    int;
   val_txt  text;
   sn       record;
+  sl       record;
+  st       int;
+  sctx     text;
+  lab      text;
+  lab_ar   text;
 begin
   create temp table if not exists _due (
     patient_id uuid, audience text, kind text, ref text, title text, body text, action text, day date,
@@ -242,6 +247,43 @@ begin
       insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values (p.id, 'owner', 'rappel-ins-late', lday::text, '💉 Injection pas encore notée',
         'Avez-vous fait votre injection ? Si oui, notez-la dans l''application.', 'ins',
         '💉 الإبرة مازال ما تسجلاتش', 'واش درتو الإبرة؟ إلا درتوها، سجلوها فالتطبيق.');
+    end if;
+
+    -- Autres mesures de glycémie choisies dans Rappels (settings.slots = {id: {on, t}}).
+    -- Une mesure du même contexte entre 2 h 30 avant et 2 h après l'heure prévue compte comme faite
+    -- (même règle que slotEntry() dans index.html).
+    if jsonb_typeof(s->'slots') = 'object' then
+      for sl in select key, value from jsonb_each(s->'slots') loop
+        continue when jsonb_typeof(sl.value) <> 'object' or coalesce(sl.value->>'on', '') <> 'true';
+        select x.c, x.fr, x.ar into sctx, lab, lab_ar from (values
+          ('avdej', 'avant',   'avant le déjeuner',     'قبل الغدا'),
+          ('apdej', 'apres',   '2 h après le déjeuner', 'ساعتين من بعد الغدا'),
+          ('avdin', 'avant',   'avant le dîner',        'قبل العشا'),
+          ('apdin', 'apres',   '2 h après le dîner',    'ساعتين من بعد العشا'),
+          ('couch', 'coucher', 'au coucher',            'قبل النعاس')) as x(id, c, fr, ar)
+          where x.id = sl.key;
+        continue when sctx is null;
+        begin
+          st := split_part(sl.value->>'t', ':', 1)::int * 60 + split_part(sl.value->>'t', ':', 2)::int;
+        exception when others then
+          continue;
+        end;
+        continue when st is null or st < 0 or st >= 1440 or mins < st or mins >= st + 180;
+        continue when exists (select 1 from entries e where e.patient_id = p.id and e.deleted_at is null
+            and e.type = 'glucose' and e.ctx = sctx and (e.ts at time zone tz)::date = lday
+            and extract(hour from e.ts at time zone tz)::int * 60 + extract(minute from e.ts at time zone tz)::int
+                between st - 150 and st + 120);
+        if mins < st + 120 then
+          insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values (p.id, 'owner', 'rappel-gly-' || sl.key, lday::text,
+            '🩸 Glycémie : ' || lab, 'C''est l''heure de mesurer votre glycémie.', 'gly-' || sl.key,
+            '🩸 السكر: ' || lab_ar, 'وقت تقيسو السكر.');
+        end if;
+        if late > 0 and mins >= st + late then
+          insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values (p.id, 'owner', 'relance-gly-' || sl.key, lday::text,
+            '🩸 Glycémie pas encore notée', 'Avez-vous mesuré votre glycémie (' || lab || ') ?', 'gly-' || sl.key,
+            '🩸 السكر مازال ما تسجلش', 'واش قستو السكر (' || lab_ar || ')؟');
+        end if;
+      end loop;
     end if;
 
     -- Rappels repoussés avec « Dans 15 min » (seulement si ce n'est toujours pas fait)

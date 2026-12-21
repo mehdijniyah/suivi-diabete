@@ -63,6 +63,20 @@
   .todo .status{color:var(--ink)}
   .task.now{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand),var(--shadow)}
   .task.now.is-ins{border-color:var(--ins);box-shadow:0 0 0 1px var(--ins),var(--shadow)}
+  .slots{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+  .slot{width:100%;display:flex;align-items:center;gap:12px;text-align:start;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-height:64px;font:inherit}
+  .slot.now{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+  .slot .sico{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-ink);flex:none}
+  .slot.done .sico{background:var(--ok-soft);color:var(--ok)}
+  .slot .sbody{flex:1;min-width:0}
+  .slot .sname{font-weight:650;display:block}
+  .slot .ssub{color:var(--muted);font-size:.92rem}
+  .slot-set{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .slot-set:last-child{border-bottom:0}
+  .slot-set label{flex:1;margin:0;display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+  .slot-set input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--brand)}
+  .slot-set input[type=time]{width:auto;flex:none}
+  .slot-set input[type=time]:disabled{opacity:.45}
   .when-tag{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--brand)}
   .is-ins .when-tag{color:var(--ins)}
 
@@ -357,6 +371,11 @@
       <button class="big owner-only" id="btn-add-gly">Noter ma glycémie</button>
     </article>
 
+    <article class="card" id="task-slots" hidden>
+      <h2><svg class="ic"><use href="#i-drop"/></svg>Autres mesures du jour</h2>
+      <ul class="slots" id="slot-list"></ul>
+    </article>
+
     <article class="card task is-ins" id="task-ins">
       <div class="task-head">
         <div class="ico ins"><svg class="ic"><use href="#i-syringe"/></svg></div>
@@ -426,8 +445,14 @@
     </div>
 
     <div class="card">
+      <h2><svg class="ic"><use href="#i-drop"/></svg>Autres mesures de glycémie</h2>
+      <p class="muted" style="margin:0">Cochez seulement les moments demandés par votre médecin. Un rappel arrive à l'heure choisie, puis une relance si la mesure n'est pas notée.</p>
+      <div id="slot-settings"></div>
+    </div>
+
+    <div class="card">
       <h2><svg class="ic"><use href="#i-calendar"/></svg>Alarmes de secours</h2>
-      <p class="muted" style="margin:0">Ajoute 2 alarmes quotidiennes dans l'agenda du téléphone. Elles sonnent même sans internet, application fermée.</p>
+      <p class="muted" style="margin:0">Ajoute les rappels dans l'agenda du téléphone, une alarme par jour pour chacun. Elles sonnent même sans internet, application fermée.</p>
       <button class="secondary big" id="btn-ics"><svg class="ic"><use href="#i-calendar"/></svg>Ajouter à l'agenda</button>
     </div>
   </section>
@@ -599,7 +624,17 @@
    Les glycémies sont stockées en mg/dL (unité de référence).
    ========================================================= */
 const LS_ENTRIES = 'sd.entries', LS_SETTINGS = 'sd.settings', LS_NOTIFIED = 'sd.notified';
-const DEFAULTS = { name:'', unit:'gL', insulin:'', dose:'', low:80, high:130, morning:'08:00', evening:'21:00', late:60 };
+const DEFAULTS = { name:'', unit:'gL', insulin:'', dose:'', low:80, high:130, morning:'08:00', evening:'21:00', late:60, slots:{} };
+/* Mesures de glycémie en plus de celle du matin (activées une par une dans Rappels).
+   Une mesure compte pour un moment si elle a le même contexte et tombe entre 2 h 30 avant et 2 h après l'heure prévue
+   (même règle côté serveur, dans supabase/push.sql). */
+const SLOTS = [
+  { id:'avdej', ctx:'avant',   label:'Avant le déjeuner',     t:'13:00' },
+  { id:'apdej', ctx:'apres',   label:'2 h après le déjeuner', t:'15:30' },
+  { id:'avdin', ctx:'avant',   label:'Avant le dîner',        t:'20:00' },
+  { id:'apdin', ctx:'apres',   label:'2 h après le dîner',    t:'22:30' },
+  { id:'couch', ctx:'coucher', label:'Au coucher',            t:'23:30' },
+];
 const HYPO = 70, HYPO_SEVERE = 54, HYPER = 250;
 
 const $ = s => document.querySelector(s);
@@ -652,6 +687,22 @@ function adviceHTML(mg){
 
 const byDay = (type, d = new Date()) => entries.filter(e => e.type === type && dayKey(new Date(e.ts)) === dayKey(d));
 const sorted = () => [...entries].sort((a, b) => b.ts - a.ts);
+const CTX = { jeun:'À jeun', avant:'Avant repas', apres:'Après repas', coucher:'Coucher', malaise:'Contrôle' };
+const activeSlots = () => SLOTS.filter(x => settings.slots && settings.slots[x.id] && settings.slots[x.id].on)
+  .map(x => ({ ...x, t: settings.slots[x.id].t || x.t }));
+function slotEntry(sl, d = new Date()){
+  const T = minutesOf(sl.t);
+  return byDay('glucose', d).filter(e => {
+    if (e.ctx !== sl.ctx) return false;
+    const x = new Date(e.ts), m = x.getHours() * 60 + x.getMinutes();
+    return m >= T - 150 && m <= T + 120;
+  }).sort((a, b) => a.ts - b.ts)[0];
+}
+// Le moment de mesure en cours (pas encore noté), pour pré-choisir le contexte à la saisie
+function currentSlot(){
+  const n = new Date(), mins = n.getHours() * 60 + n.getMinutes();
+  return activeSlots().find(sl => { const T = minutesOf(sl.t); return mins >= T - 60 && mins < T + 120 && !slotEntry(sl); });
+}
 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600); }
 
@@ -739,7 +790,27 @@ function renderToday(){
   $('#banner').innerHTML = banner;
 
   $('#stats7').innerHTML = statsHTML(stats(fasting(7)));
+  renderSlots(mins);
 }
+function renderSlots(mins){
+  const list = activeSlots(), box = $('#task-slots');
+  box.hidden = !list.length;
+  if (!list.length) return;
+  $('#slot-list').innerHTML = list.map(sl => {
+    const e = slotEntry(sl), T = minutesOf(sl.t);
+    const now = !e && mins >= T - 30 && mins < T + 120;
+    const sub = e ? `Mesurée à ${hhmm(new Date(e.ts))}` : `${Sync.readOnly ? 'Prévue' : 'Rappel'} à ${sl.t}`;
+    const right = e ? `<span class="pill ${level(e.value).cls}">${fmtG(e.value)}</span>` : now ? `<span class="when-tag">C'est le moment</span>` : '';
+    const inner = `<span class="sico">${ic(e ? 'check' : 'drop')}</span><span class="sbody"><span class="sname">${sl.label}</span><span class="ssub">${sub}</span></span>${right}`;
+    const cls = `slot${e ? ' done' : ''}${now ? ' now' : ''}`;
+    return `<li>${Sync.readOnly ? `<div class="${cls}">${inner}</div>` : `<button type="button" class="${cls}" data-slot="${sl.id}">${inner}</button>`}</li>`;
+  }).join('');
+}
+$('#slot-list').onclick = ev => {
+  const b = ev.target.closest('[data-slot]'); if (!b || Sync.readOnly) return;
+  const sl = activeSlots().find(x => x.id === b.dataset.slot); if (!sl) return;
+  const e = slotEntry(sl); e ? openGly(e) : openGly(null, sl.ctx);
+};
 
 /* ============ Historique ============ */
 let rangeDays = 14, logLimit = 30;
@@ -788,7 +859,6 @@ function renderHistory(){
   const injDays = new Set(inj.map(e => dayKey(new Date(e.ts)))).size;
   $('#stats-range').innerHTML = statsHTML(stats(list));
   const all = sorted();
-  const CTX = { jeun:'À jeun', avant:'Avant repas', apres:'Après repas', coucher:'Coucher', malaise:'Contrôle' };
   let lastDay = '', html = '';
   for (const e of all.slice(0, logLimit)){
     const d = new Date(e.ts), k = dayKey(d);
@@ -849,14 +919,15 @@ document.querySelectorAll('[data-when]').forEach(b => b.onclick = () => { const 
 ['g', 'i'].forEach(p => ['date', 'time'].forEach(f => $(`#${p}-${f}`).addEventListener('change', () => whenText(p))));
 
 let editing = null;   // ligne en cours de correction (null = nouvelle saisie)
-function openGly(entry){
+function openGly(entry, ctx){
   editing = entry && entry.id ? entry : null;
   const now = new Date();
   $('#d-gly-tt').textContent = editing ? 'Corriger la glycémie' : 'Ma glycémie';
   $('#g-del').hidden = !editing;
   $('#g-val').value = editing ? fmtG(editing.value) : ''; $('#g-note').value = editing?.note || '';
   setWhen('g', editing ? editing.ts : now);
-  setCtx(editing ? editing.ctx : (now.getHours() < 11 && !byDay('glucose').some(e => e.ctx === 'jeun')) ? 'jeun' : 'avant');
+  const cs = currentSlot();
+  setCtx(editing ? editing.ctx : ctx || ((now.getHours() < 11 && !byDay('glucose').some(e => e.ctx === 'jeun')) ? 'jeun' : cs ? cs.ctx : 'avant'));
   $('#g-val').placeholder = { gL:'1,10', mgdL:'110', mmol:'6,1' }[settings.unit];
   $('#g-feedback').innerHTML = editing ? adviceHTML(editing.value) : '';
   openDialog($('#d-gly')); if (!editing) setTimeout(() => $('#g-val').focus(), 50);
@@ -936,8 +1007,22 @@ function fillSettings(){
   $('#unit-hint').textContent = `En ${U().label}.`;
   $('#t-morning').value = settings.morning; $('#t-evening').value = settings.evening; $('#t-late').value = settings.late;
   document.querySelectorAll('.unit-label').forEach(x => x.textContent = U().label);
-  document.querySelectorAll('#v-settings input, #v-settings select, #v-reminders input, #v-reminders select').forEach(el => { if (el.type !== 'file') el.disabled = Sync.readOnly; });
+  $('#slot-settings').innerHTML = SLOTS.map(sl => {
+    const c = (settings.slots && settings.slots[sl.id]) || {};
+    return `<div class="slot-set"><label><input type="checkbox" data-slot-on="${sl.id}"${c.on ? ' checked' : ''}>${sl.label}</label>`
+      + `<input type="time" data-slot-t="${sl.id}" value="${c.t || sl.t}" aria-label="${sl.label}"${c.on ? '' : ' data-off="1"'}></div>`;
+  }).join('');
+  document.querySelectorAll('#v-settings input, #v-settings select, #v-reminders input, #v-reminders select').forEach(el => { if (el.type !== 'file') el.disabled = Sync.readOnly || el.dataset.off === '1'; });
 }
+$('#slot-settings').addEventListener('change', ev => {
+  if (Sync.readOnly) return;
+  const el = ev.target, id = el.dataset.slotOn || el.dataset.slotT; if (!id) return;
+  const def = SLOTS.find(x => x.id === id);
+  const cur = { t: def.t, ...((settings.slots || {})[id] || {}) };
+  if (el.dataset.slotOn) cur.on = el.checked; else cur.t = el.value || def.t;
+  settings.slots = { ...(settings.slots || {}), [id]: cur };
+  save(LS_SETTINGS, settings); Sync.settingsChanged(); fillSettings(); render(); toast('Enregistré');
+});
 function bindSetting(sel, key, conv = v => v){
   $(sel).addEventListener('change', () => { if (Sync.readOnly) return; settings[key] = conv($(sel).value); save(LS_SETTINGS, settings); Sync.settingsChanged(); fillSettings(); render(); toast('Enregistré'); });
 }
@@ -998,7 +1083,7 @@ $('#btn-print').onclick = () => {
     ${Object.keys(days).sort().reverse().map(k => {
       const d = days[k];
       return `<tr><td>${new Date(k + 'T12:00').toLocaleDateString('fr-FR', { weekday:'short', day:'numeric', month:'short' })}</td>
-        <td>${d.g.sort((a, b) => a.ts - b.ts).map(e => `${hhmm(new Date(e.ts))} : <b>${fmtG(e.value)}</b>${e.ctx !== 'jeun' ? ' (' + e.ctx + ')' : ''}`).join('<br>')}</td>
+        <td>${d.g.sort((a, b) => a.ts - b.ts).map(e => `${hhmm(new Date(e.ts))} : <b>${fmtG(e.value)}</b>${e.ctx !== 'jeun' ? ' (' + (CTX[e.ctx] || e.ctx).toLowerCase() + ')' : ''}`).join('<br>')}</td>
         <td>${d.i.map(e => `${hhmm(new Date(e.ts))} : ${e.dose} U ${esc(e.name || '')}`).join('<br>')}</td>
         <td>${[...d.g, ...d.i].map(e => esc(e.note)).filter(Boolean).join(' · ')}</td></tr>`;
     }).join('')}</tbody></table>`;
@@ -1020,6 +1105,7 @@ $('#btn-ics').onclick = () => {
   const dose = settings.dose ? ` (${settings.dose} unités${settings.insulin ? ' de ' + settings.insulin : ''})` : '';
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ilot//FR', 'CALSCALE:GREGORIAN',
     ...ev('glycemie', settings.morning, '🩸 Mesurer la glycémie à jeun', 'Avant le petit-déjeuner. Notez le résultat dans l\'application.'),
+    ...activeSlots().flatMap(sl => ev('glycemie-' + sl.id, sl.t, '🩸 Glycémie : ' + sl.label.toLowerCase(), 'Notez le résultat dans l\'application.')),
     ...ev('insuline', settings.evening, '💉 Injection d\'insuline' + dose, 'Pensez à noter l\'injection dans l\'application pour éviter un oubli ou une double dose.'),
     'END:VCALENDAR'].join('\r\n');
   download('rappels-diabete.ics', ics, 'text/calendar');
@@ -1071,6 +1157,12 @@ function checkReminders(){
     fire('ins', '💉 Injection d\'insuline', `C'est l'heure de votre injection${settings.dose ? ' (' + settings.dose + ' unités)' : ''}.`, 'ins');
     if (settings.late && mins >= ev + settings.late) fire('ins-late', '💉 Injection pas encore notée', 'Avez-vous fait votre injection ? Si oui, notez-la.', 'ins');
   }
+  for (const sl of activeSlots()){
+    const T = minutesOf(sl.t);
+    if (slotEntry(sl) || mins < T || mins >= T + 180) continue;
+    if (mins < T + 120) fire('slot-' + sl.id, '🩸 Glycémie : ' + sl.label.toLowerCase(), 'C\'est l\'heure de mesurer votre glycémie.', 'gly-' + sl.id);
+    if (settings.late && mins >= T + settings.late) fire('slot-late-' + sl.id, '🩸 Glycémie pas encore notée', 'Avez-vous mesuré votre glycémie (' + sl.label.toLowerCase() + ') ?', 'gly-' + sl.id);
+  }
   if (sent.recheck && Date.now() >= sent.recheck){ delete sent.recheck; save(LS_NOTIFIED, sent); notify('🩸 Recontrôle', 'Cela fait 15 minutes : recontrôlez votre glycémie.', 'gly'); }
 }
 function scheduleRecheck(){
@@ -1088,6 +1180,8 @@ function render(){
 function handleHash(){
   const h = location.hash.slice(1);
   if (h === 'gly'){ show('today'); openGly(); }
+  const sl = h.startsWith('gly-') && activeSlots().find(x => 'gly-' + x.id === h);
+  if (sl){ show('today'); openGly(null, sl.ctx); }
   if (h === 'ins'){ show('today'); openIns(); }
   if (h) history.replaceState(null, '', location.pathname);
 }

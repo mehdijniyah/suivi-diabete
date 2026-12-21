@@ -12,6 +12,13 @@
 
   // ---------- Textes exacts ----------
   const EX = {
+    // Autres moments de mesure
+    "Autres mesures du jour": "قياسات أخرى ديال اليوم", "Autres mesures de glycémie": "قياسات أخرى ديال السكر",
+    "Cochez seulement les moments demandés par votre médecin. Un rappel arrive à l'heure choisie, puis une relance si la mesure n'est pas notée.": "ختارو غير الأوقات اللي طلب منكم الطبيب. غادي يجيكم تذكير فالوقت اللي ختاريتو، ومن بعد تذكير آخر إلا ما تسجلاتش القيسة.",
+    "Ajoute les rappels dans l'agenda du téléphone, une alarme par jour pour chacun.": "كتزيد التذكيرات فأجندة التيليفون، منبه واحد فالنهار لكل واحد.",
+    "Avant le déjeuner": "قبل الغدا", "2 h après le déjeuner": "ساعتين من بعد الغدا",
+    "Avant le dîner": "قبل العشا", "2 h après le dîner": "ساعتين من بعد العشا", "Au coucher": "قبل النعاس",
+    "C'est l'heure de mesurer votre glycémie.": "وقت تقيسو السكر.",
     // Déménagement
     "Îlot change d'adresse": "Îlot بدّل العنوان",
     "Touchez le bouton : la nouvelle adresse s'ouvre. Ajoutez-la sur l'écran d'accueil, connectez-vous et réactivez les notifications. Vos mesures sont conservées.": "ورّكو على البوطونة: غادي يتحلّ العنوان الجديد. زيدوه فالشاشة الرئيسية، دخلو للحساب ورجعو شعلو الإشعارات. القياسات ديالكم محفوظة.",
@@ -169,7 +176,10 @@
 
   // ---------- Textes avec une partie variable ----------
   const units = n => { const v = parseFloat(String(n).replace(',', '.')); return v >= 3 && v <= 10 ? 'وحدات' : 'وحدة'; };
+  const SLOT_AR = { 'avant le déjeuner': 'قبل الغدا', '2 h après le déjeuner': 'ساعتين من بعد الغدا', 'avant le dîner': 'قبل العشا', '2 h après le dîner': 'ساعتين من بعد العشا', 'au coucher': 'قبل النعاس' };
   const PAT = [
+    [/^Glycémie : (avant le déjeuner|2 h après le déjeuner|avant le dîner|2 h après le dîner|au coucher)$/, (m, w) => `السكر: ${SLOT_AR[w]}`],
+    [/^Avez-vous mesuré votre glycémie \((avant le déjeuner|2 h après le déjeuner|avant le dîner|2 h après le dîner|au coucher)\) \?$/, (m, w) => `واش قستو السكر (${SLOT_AR[w]})؟`],
     [/^Bonjour (.+)$/, (m, n) => `السلام ${n}`],
     [/^Suivi de (.+)$/, (m, n) => `التتبع ديال ${n === 'mon proche' ? 'القريب ديالي' : n}`],
     [/^(Mesurée|Faite|Prévue|Rappel|rappel) à (\d{1,2}:\d\d)$/, (m, w, h) => `${{ Mesurée: 'تقاس', Faite: 'تدارت', Prévue: 'مبرمجة', Rappel: 'التذكير', rappel: 'التذكير' }[w]} مع ${h}`],
