@@ -92,6 +92,18 @@ begin
   end;
 end $$;
 
+-- Une injection faite après minuit appartient à la soirée précédente : la « journée d'injection »
+-- commence 12 h avant l'heure prévue (21:00 -> de 9:00 à 9:00 le lendemain). Même règle : insDay() dans index.html.
+create or replace function public.ins_shift(s jsonb)
+returns interval language plpgsql immutable as $$
+declare ev int;
+begin
+  ev := split_part(coalesce(nullif(s->>'evening', ''), '21:00'), ':', 1)::int * 60
+      + split_part(coalesce(nullif(s->>'evening', ''), '21:00'), ':', 2)::int;
+  return make_interval(mins => greatest(0, least(719, ev - 720)));
+exception when others then return interval '9 hours';
+end $$;
+
 -- « C'est fait » : note l'injection du jour avec la dose habituelle.
 -- N'ajoute jamais une deuxième injection le même jour.
 create or replace function public.confirm_injection(p_patient uuid, p_day date)
@@ -100,6 +112,7 @@ declare
   s     jsonb;
   t     record;
   d     numeric;
+  eday  date;
   owner uuid;
 begin
   perform pg_advisory_xact_lock(hashtext('ilot-ins-' || p_patient::text));
@@ -107,9 +120,11 @@ begin
   if not found then return jsonb_build_object('status', 'inconnu'); end if;
   s := coalesce(s, '{}'::jsonb);
   select * into t from patient_today(s);
-  if p_day is distinct from t.lday then return jsonb_build_object('status', 'expire'); end if;
+  -- Jusqu'à 5 h du matin, le bouton vaut encore pour la veille au soir
+  eday := ((now() at time zone t.tz) - least(ins_shift(s), interval '5 hours'))::date;
+  if p_day is distinct from eday then return jsonb_build_object('status', 'expire'); end if;
   if exists (select 1 from entries e where e.patient_id = p_patient and e.deleted_at is null
-               and e.type = 'insulin' and (e.ts at time zone t.tz)::date = t.lday) then
+               and e.type = 'insulin' and ((e.ts at time zone t.tz) - ins_shift(s))::date = eday) then
     return jsonb_build_object('status', 'deja');
   end if;
   begin
@@ -120,8 +135,8 @@ begin
   select user_id into owner from members where patient_id = p_patient and role = 'owner' limit 1;
   insert into entries (id, patient_id, type, ts, dose, insulin_name, note, created_by)
     values ('n' || replace(gen_random_uuid()::text, '-', ''), p_patient, 'insulin', now(), round(d, 1),
-            nullif(left(coalesce(s->>'insulin', ''), 80), ''), 'Noté depuis la notification', owner);
-  return jsonb_build_object('status', 'ok', 'dose', round(d, 1), 'insulin', coalesce(s->>'insulin', ''),
+            case when s->>'insulin' ~ '[^0-9[:space:][:punct:]]' then left(s->>'insulin', 80) end, 'Noté depuis la notification', owner);
+  return jsonb_build_object('status', 'ok', 'dose', round(d, 1), 'insulin', case when s->>'insulin' ~ '[^0-9[:space:][:punct:]]' then s->>'insulin' else '' end,
                             'time', to_char(now() at time zone t.tz, 'HH24:MI'));
 end $$;
 
@@ -131,22 +146,24 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   s jsonb;
   t record;
+  eday date;
 begin
   if p_kind not in ('ins', 'gly') then return jsonb_build_object('status', 'inconnu'); end if;
   select settings into s from patients where id = p_patient;
   if not found then return jsonb_build_object('status', 'inconnu'); end if;
   select * into t from patient_today(coalesce(s, '{}'::jsonb));
-  if p_day is distinct from t.lday then return jsonb_build_object('status', 'expire'); end if;
-  if (select count(*) from push_snoozes where patient_id = p_patient and kind = p_kind and day = t.lday) >= 6 then
+  eday := case when p_kind = 'ins' then ((now() at time zone t.tz) - least(ins_shift(coalesce(s, '{}'::jsonb)), interval '5 hours'))::date else t.lday end;
+  if p_day is distinct from eday then return jsonb_build_object('status', 'expire'); end if;
+  if (select count(*) from push_snoozes where patient_id = p_patient and kind = p_kind and day = eday) >= 6 then
     return jsonb_build_object('status', 'trop');
   end if;
   update push_snoozes set sent = true where patient_id = p_patient and kind = p_kind and not sent;
-  insert into push_snoozes (patient_id, kind, day, due_at) values (p_patient, p_kind, t.lday, now() + interval '15 minutes');
+  insert into push_snoozes (patient_id, kind, day, due_at) values (p_patient, p_kind, eday, now() + interval '15 minutes');
   return jsonb_build_object('status', 'ok');
 end $$;
 
 revoke execute on function public.confirm_injection(uuid, date), public.snooze_alert(uuid, text, date),
-  public.patient_today(jsonb) from public, anon, authenticated;
+  public.patient_today(jsonb), public.ins_shift(jsonb) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------
 --  Calcul des alertes. p_now permet de tester à une heure donnée.
@@ -212,6 +229,8 @@ declare
   avg_txt  text;
   sum_fr   text;
   sum_ar   text;
+  shift    interval;
+  eday     date;
 begin
   create temp table if not exists _due (
     patient_id uuid, audience text, kind text, ref text, title text, body text, action text, day date,
@@ -228,6 +247,8 @@ begin
       tz := 'Europe/Paris'; lnow := p_now at time zone tz;
     end;
     lday := lnow::date;
+    shift := ins_shift(s);
+    eday := (lnow - least(shift, interval '5 hours'))::date;   -- soirée en cours (jusqu'à 5 h du matin)
     mins := extract(hour from lnow)::int * 60 + extract(minute from lnow)::int;
     begin
       morning := split_part(coalesce(nullif(s->>'morning', ''), '08:00'), ':', 1)::int * 60
@@ -249,7 +270,7 @@ begin
                      and e.type = 'glucose' and e.ctx = 'jeun' and (e.ts at time zone tz)::date = lday)
       into has_jeun;
     select count(*) from entries e where e.patient_id = p.id and e.deleted_at is null
-       and e.type = 'insulin' and (e.ts at time zone tz)::date = lday
+       and e.type = 'insulin' and ((e.ts at time zone tz) - shift)::date = lday
       into n_ins;
 
     -- Rappels pour la personne suivie
@@ -313,9 +334,11 @@ begin
 
     -- Rappels repoussés avec « Dans 15 min » (seulement si ce n'est toujours pas fait)
     for sn in select x.id, x.kind from push_snoozes x
-              where x.patient_id = p.id and not x.sent and x.due_at <= p_now and x.day = lday loop
+              where x.patient_id = p.id and not x.sent and x.due_at <= p_now
+                and (x.day = lday or (x.kind = 'ins' and x.day = eday)) loop
       update push_snoozes set sent = true where id = sn.id;
-      if sn.kind = 'ins' and n_ins = 0 then
+      if sn.kind = 'ins' and not exists (select 1 from entries e where e.patient_id = p.id and e.deleted_at is null
+           and e.type = 'insulin' and ((e.ts at time zone tz) - shift)::date = eday) then
         insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values (p.id, 'owner', 'snooze-ins', sn.id::text, '💉 Petit rappel : injection',
           'Avez-vous fait votre injection' || dose_txt || ' ?', 'ins',
         '💉 تذكير صغير: الإبرة', 'واش درتو الإبرة' || dose_ar || '؟');
@@ -333,11 +356,16 @@ begin
         'L''injection était prévue à ' || to_char(make_time(evening / 60, evening % 60, 0), 'HH24:MI') || '. Un petit appel pour vérifier ?', '',
         '💉 الإبرة ديال ' || who_ar || ' ما تسجلاتش', 'الإبرة كانت مع ' || to_char(make_time(evening / 60, evening % 60, 0), 'HH24:MI') || '. شي تيليفون صغير باش تتأكدو؟');
     end if;
-    if n_ins >= 2 then
+    -- 2 injections pour la même soirée, ou à moins de 12 h d'écart
+    if n_ins >= 2 or exists (
+         select 1 from entries a join entries b on b.patient_id = a.patient_id and b.id <> a.id
+                and b.ts >= a.ts and b.ts < a.ts + interval '12 hours'
+         where a.patient_id = p.id and a.type = 'insulin' and b.type = 'insulin' and a.deleted_at is null and b.deleted_at is null
+           and (b.ts at time zone tz)::date = lday) then
       insert into _due (patient_id, audience, kind, ref, title, body, action, title_ar, body_ar) values (p.id, 'viewer', 'double-ins', lday::text,
-        '⚠️ ' || who || ' : 2 injections notées aujourd''hui',
+        '⚠️ ' || who || ' : 2 injections notées à moins de 24 h',
         'Vérifiez avec elle qu''il ne s''agit pas d''une double dose.', '',
-        '⚠️ ' || who_ar || ': جوج إبرات تسجلو اليوم', 'تأكدو معاها بلي ماشي دوز مضاعف.');
+        '⚠️ ' || who_ar || ': جوج إبرات تسجلو فأقل من 24 ساعة', 'تأكدو معاها بلي ماشي دوز مضاعف.');
     end if;
 
     for h in select e.id, e.value, e.ts from entries e
@@ -445,9 +473,9 @@ begin
       select avg(e.value), count(*), count(*) filter (where e.value between lowv and highv) into avg_j, n_j, n_ok
         from entries e where e.patient_id = p.id and e.deleted_at is null and e.type = 'glucose' and e.ctx = 'jeun'
           and (e.ts at time zone tz)::date > lday - 7 and (e.ts at time zone tz)::date <= lday;
-      select count(distinct (e.ts at time zone tz)::date) into n_days
+      select count(distinct ((e.ts at time zone tz) - shift)::date) into n_days
         from entries e where e.patient_id = p.id and e.deleted_at is null and e.type = 'insulin'
-          and (e.ts at time zone tz)::date > lday - 7 and (e.ts at time zone tz)::date <= lday;
+          and ((e.ts at time zone tz) - shift)::date > lday - 7 and ((e.ts at time zone tz) - shift)::date <= lday;
       select count(*) into n_hypo
         from entries e where e.patient_id = p.id and e.deleted_at is null and e.type = 'glucose' and e.value < 70
           and (e.ts at time zone tz)::date > lday - 7 and (e.ts at time zone tz)::date <= lday;
@@ -466,7 +494,7 @@ begin
       end if;
     end if;
 
-    update _due set day = lday where _due.patient_id = p.id;
+    update _due set day = case when _due.action = 'ins' then eday else lday end where _due.patient_id = p.id;
   end loop;
 
   delete from push_snoozes where created_at < p_now - interval '3 days';

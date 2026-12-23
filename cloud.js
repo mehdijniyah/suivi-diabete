@@ -395,11 +395,11 @@
     };
     const [h, m] = settings.evening.split(':').map(Number);
     const deadline = h * 60 + m + Math.max(settings.late || 0, 60);
-    const insToday = byDay('insulin');
+    const insToday = insOf(now);
     if (!insToday.length && mins >= deadline)
       fire('ins-missed', `💉 ${who} n'a pas noté son injection`, `L'injection était prévue à ${settings.evening}. Un petit appel pour vérifier ?`, '');
     if (insToday.length >= 2)
-      fire('ins-double', `⚠️ ${who} : 2 injections notées aujourd'hui`, 'Vérifiez avec elle qu\'il ne s\'agit pas d\'une double dose.', '');
+      fire('ins-double', `⚠️ ${who} : 2 injections notées à moins de 24 h`, 'Vérifiez avec elle qu\'il ne s\'agit pas d\'une double dose.', '');
     for (const g of byDay('glucose')) {
       if (g.value < HYPO && Date.now() - g.ts < 12 * 3600e3)
         fire('hypo-' + g.id, `⚠️ Hypoglycémie de ${who}`, `${fmtG(g.value)} ${U().label} à ${hhmm(new Date(g.ts))}.`, '');

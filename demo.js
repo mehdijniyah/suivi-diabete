@@ -122,7 +122,7 @@
   function quick(q) {
     if (q === 'gly') return openGly();
     if (q === 'snooze') return setTimeout(() => fakeNotif('D\'accord, rappel dans 15 minutes', 'Je vous le redemande tout à l\'heure.', '', ''), 500);
-    const today = byDay('insulin')[0];
+    const today = insOf()[0];
     if (today) return setTimeout(() => fakeNotif('Injection déjà notée', 'Une injection est déjà enregistrée aujourd\'hui. Rien n\'a été ajouté.', '', ''), 500);
     const e = { id: 'demo-n' + Date.now(), type: 'insulin', ts: Date.now(), dose: settings.dose, name: settings.insulin, site: '', note: 'Noté depuis la notification' };
     entries.push(e); persist(); render();

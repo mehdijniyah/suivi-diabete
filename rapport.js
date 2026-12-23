@@ -48,7 +48,7 @@
     if (settings.name) { y += 5; para(settings.name, 13, { bold: true }); }
     y += 3;
     para(`${DAYS} derniers jours, édité le ${frDate(new Date())}. Objectif à jeun : ${fmtG(settings.low)} à ${fmtG(settings.high)} ${unit}.`, 10, { color: MUTED });
-    if (settings.dose) para(`Insuline du soir : ${settings.dose} unités${settings.insulin ? ' de ' + settings.insulin : ''}.`, 10, { color: MUTED });
+    if (settings.dose) para(`Insuline du soir : ${settings.dose} unités${insName(settings.insulin) ? ' de ' + insName(settings.insulin) : ''}.`, 10, { color: MUTED });
 
     // Chiffres clés
     y += 12;
@@ -118,7 +118,7 @@
         const cells = [
           lines([{ t: new Date(k + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) }], 0),
           lines(l.filter(e => e.type === 'glucose').map(e => ({ t: `${at(e)} : ${fmtG(e.value)}${e.ctx !== 'jeun' ? ` (${(CTX[e.ctx] || e.ctx || '').toLowerCase()})` : ''}`, bad: e.value < HYPO })), 1),
-          lines(l.filter(e => e.type !== 'glucose').map(e => ({ t: `${at(e)} : ${e.dose} U ${e.name || ''}` })), 2),
+          lines(l.filter(e => e.type !== 'glucose').map(e => ({ t: `${at(e)} : ${e.dose} U ${insName(e.name)}` })), 2),
           lines(l.filter(e => e.note).map(e => ({ t: e.note })), 3),
         ];
         // Une journée très longue peut continuer sur la page suivante
