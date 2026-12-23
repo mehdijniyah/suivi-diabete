@@ -1,6 +1,6 @@
 /* Service worker : l'application fonctionne hors ligne.
    Réseau d'abord (pour toujours avoir la dernière version), cache en secours. */
-const CACHE = 'ilot-v18';
+const CACHE = 'ilot-v19';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './config.js', './i18n.js', './repas.js', './suivi.js', './rapport.js', './cloud.js', './demo.js', './vendor/supabase.js', './icon-192.png', './badge-96.png'];
 
 self.addEventListener('install', e => {

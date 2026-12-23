@@ -919,7 +919,7 @@ function chartSVG(list, days){
   const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
   const y = v => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B);
   const pts = [...list].sort((a, b) => a.ts - b.ts);
-  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Courbe de glycémie à jeun">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Courbe de glycémie à jeun" style="touch-action:pan-y;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent">`;
   s += `<rect x="${L}" y="${y(settings.high)}" width="${W-L-R}" height="${y(settings.low)-y(settings.high)}" fill="#e6f3ea" rx="4"/>`;
   s += `<line x1="${L}" x2="${W-R}" y1="${y(HYPO)}" y2="${y(HYPO)}" stroke="#b3261e" stroke-dasharray="4 4" stroke-width="1.5"/>`;
   const drawn = [];   // pas d'étiquettes qui se chevauchent
@@ -936,13 +936,47 @@ function chartSVG(list, days){
   s += `<polyline fill="none" stroke="#0b6b6b" stroke-width="3" stroke-linejoin="round" points="${pts.map(e => x(e.ts) + ',' + y(e.value)).join(' ')}"/>`;
   for (const e of pts){
     const c = { ok:'#2b6e47', warn:'#b86a00', bad:'#b3261e' }[level(e.value).cls];
-    s += `<circle cx="${x(e.ts)}" cy="${y(e.value)}" r="7.5" fill="${c}" stroke="#fff" stroke-width="3"><title>${fmtShort(new Date(e.ts))} : ${fmtG(e.value)} ${U().label}</title></circle>`;
+    s += `<circle cx="${x(e.ts)}" cy="${y(e.value)}" r="7.5" fill="${c}" stroke="#fff" stroke-width="3" data-pt="${esc(e.id)}"/>`;
   }
-  return s + `</svg><p class="muted" style="margin:4px 0 0">Bande verte = objectif · pointillés rouges = seuil d'hypoglycémie</p>`;
+  return s + `<g id="chart-tip"></g></svg><p class="muted" style="margin:4px 0 0">Touchez un point pour voir le chiffre.</p><p class="muted" style="margin:4px 0 0">Bande verte = objectif · pointillés rouges = seuil d'hypoglycémie</p>`;
 }
+/* Toucher la courbe (ou glisser le doigt) : le point le plus proche affiche son chiffre, sa date et son heure */
+let chartSel = null;
+function chartTip(){
+  const g = $('#chart-tip'); if (!g) return;
+  const c = [...document.querySelectorAll('#chart [data-pt]')].find(x => x.dataset.pt === chartSel);
+  const e = c && entries.find(x => x.id === chartSel);
+  if (!e){ g.innerHTML = ''; return; }
+  const px = +c.getAttribute('cx'), py = +c.getAttribute('cy'), w = 214, h = 74;
+  const bx = Math.max(4, Math.min(600 - w - 4, px - w / 2)), by = py - h - 18 >= 2 ? py - h - 18 : py + 18;
+  const d = new Date(e.ts);
+  g.innerHTML = `<line x1="${px}" x2="${px}" y1="16" y2="280" stroke="#1c2a28" stroke-opacity=".25" stroke-width="1.5"/>
+    <circle cx="${px}" cy="${py}" r="11" fill="${c.getAttribute('fill')}" stroke="#fff" stroke-width="3"/>
+    <rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="14" fill="#1c2a28"/>
+    <text x="${bx + w / 2}" y="${by + 33}" text-anchor="middle" font-size="28" font-weight="700" fill="#fff">${fmtG(e.value)} ${U().label}</text>
+    <text x="${bx + w / 2}" y="${by + 60}" text-anchor="middle" font-size="20" fill="#d5e3e0">${fmtShort(d)} · ${hhmm(d)}</text>`;
+}
+function chartPick(ev){
+  const svg = ev.target.closest('#chart svg'); if (!svg) return null;
+  const r = svg.getBoundingClientRect(), k = 600 / r.width;
+  const x = (ev.clientX - r.left) * k, y = (ev.clientY - r.top) * k;
+  let best = null, dist = Infinity;
+  for (const c of svg.querySelectorAll('[data-pt]')){
+    const q = Math.hypot(c.getAttribute('cx') - x, (c.getAttribute('cy') - y) * .4);
+    if (q < dist){ dist = q; best = c.dataset.pt; }
+  }
+  return best;
+}
+$('#chart').addEventListener('click', ev => { const id = chartPick(ev); if (id){ chartSel = id === chartSel && !chartDrag ? null : id; chartTip(); } chartDrag = false; });
+let chartDrag = false;
+$('#chart').addEventListener('pointerdown', () => { chartDrag = false; });
+$('#chart').addEventListener('pointermove', ev => {
+  if (!ev.buttons) return;
+  const id = chartPick(ev); if (id && id !== chartSel){ chartDrag = true; chartSel = id; chartTip(); }
+});
 function renderHistory(){
   const list = fasting(rangeDays);
-  $('#chart').innerHTML = chartSVG(list, rangeDays);
+  $('#chart').innerHTML = chartSVG(list, rangeDays); chartTip();
   const since = Date.now() - rangeDays * 864e5;
   const inj = entries.filter(e => e.type === 'insulin' && e.ts >= since);
   const injDays = new Set(inj.map(e => dayKey(new Date(e.ts)))).size;

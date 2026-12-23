@@ -65,7 +65,7 @@
     "Très bien, dans l'objectif !": "مزيان بزاف، فالهدف!",
     "Attention :": "رد البال:",
     // Historique
-    "Glycémie à jeun": "السكر على الريق", "Courbe de glycémie à jeun": "منحنى السكر على الريق", "Logo Îlot": "شعار Îlot", "14 jours": "14 يوم", "30 jours": "30 يوم", "3 mois": "3 شهور", "Période": "المدة",
+    "Glycémie à jeun": "السكر على الريق", "Courbe de glycémie à jeun": "منحنى السكر على الريق", "Touchez un point pour voir le chiffre.": "بركو على شي نقطة باش تشوفو الرقم.", "Logo Îlot": "شعار Îlot", "14 jours": "14 يوم", "30 jours": "30 يوم", "3 mois": "3 شهور", "Période": "المدة",
     "Journal": "اليوميات", "Touchez une ligne pour la corriger ou la supprimer.": "ضغطو على شي سطر باش تصححوه ولا تمسحوه.",
     "Voir plus": "شوف كثر", "Rien pour l'instant.": "والو حتى لدابا.",
     "Pas encore de mesures à jeun sur cette période.": "ما كاين حتى قياس على الريق فهاد المدة.",
