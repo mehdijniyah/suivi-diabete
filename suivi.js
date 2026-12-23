@@ -167,15 +167,19 @@
     const st = stock() || {};
     for (const [e, n, , , d, b] of stockLines(st)) if (d <= 7) fire('stock-' + n, `${e} ${t(`Stock bas : ${n.toLowerCase()}`, `الماتيريال قليل: ${n}`)}`, t(`Il reste ${b}. Pensez à la pharmacie.`, `باقي ${b}. دوزو للفرمسيان.`), 'stock');
   }
-  function printHTML(){
-    const list = a1cList();
-    const rows = EXAMS.filter(x => x.id !== 'a1c').map(x => { const l = lastOf(x.id); return `${x.fr} : ${l ? new Date(l + 'T12:00').toLocaleDateString('fr-FR') : 'non renseigné'}`; });
-    if (!list.length && !rows.some(r => !r.endsWith('non renseigné'))) return '';
-    return `<h3>Suivi médical</h3><p>${list.length ? 'HbA1c : ' + list.slice(0, 6).map(x => `<b>${a1cTxt(x.v)}</b> (${new Date(x.d + 'T12:00').toLocaleDateString('fr-FR')})`).join(' · ') + '<br>' : ''}${rows.join('<br>')}</p>`;
+  // Lignes du rapport PDF pour le médecin (en français)
+  function reportLines(){
+    const fr = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR'), list = a1cList();
+    const exams = EXAMS.filter(x => x.id !== 'a1c');
+    if (!list.length && !exams.some(x => lastOf(x.id))) return [];
+    return [
+      ...(list.length ? ['HbA1c : ' + list.slice(0, 6).map(x => `${a1cTxt(x.v)} (${fr(x.d)})`).join(' · ')] : []),
+      ...exams.map(x => `${x.fr} : ${lastOf(x.id) ? fr(lastOf(x.id)) : 'non renseigné'}`),
+    ];
   }
 
   function renderAll(){ renderStock(); renderMed(); }
   document.addEventListener('ilot-lang', renderAll);
-  window.Suivi = { stock, banners, localAlerts, printHTML, render: renderAll };
+  window.Suivi = { stock, banners, localAlerts, reportLines, render: renderAll };
   renderAll();
 })();

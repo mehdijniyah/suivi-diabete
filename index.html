@@ -255,21 +255,11 @@
   .choice small{display:block;font-size:.88rem;opacity:.9}
   .disclaimer{text-align:center;padding:4px 14px 10px;color:var(--muted);font-size:.85rem}
 
-  @media print{
-    nav,header,.hero,.no-print,button{display:none!important}
-    body{background:#fff;padding:0}
-    .card{border:0;padding:0;box-shadow:none}
-    .view{display:none!important}
-    #print-area{display:block!important}
-  }
-  #print-area{display:none}
   body.viewer .owner-only{display:none!important}
   body:not(.viewer) .viewer-only{display:none!important}
   body:not(.cloud) .cloud-only{display:none!important}
   body.cloud .local-only{display:none!important}
   .code{font:700 2.2rem/1.2 ui-monospace,Menlo,monospace;letter-spacing:.25em;text-align:center;background:var(--brand-soft);color:var(--brand-ink);border-radius:14px;padding:14px;margin:12px 0}
-  #print-area table{width:100%;border-collapse:collapse;font-size:12px}
-  #print-area th,#print-area td{border:1px solid #999;padding:4px 6px;text-align:left}
   dialog.video-dlg{margin:auto;width:auto;max-width:min(420px,94vw);max-height:none;border-radius:22px;background:#000;overflow:visible;padding:0}
   dialog.video-dlg[open]{display:block}
   dialog.video-dlg video{display:block;width:min(420px,94vw);max-height:86dvh;border-radius:22px;background:#000}
@@ -586,7 +576,6 @@
     <p class="disclaimer" style="padding-top:0"><a href="privacy.html" style="color:inherit">Politique de confidentialité</a></p>
   </section>
 
-  <div id="print-area"></div>
 </main>
 
 <nav aria-label="Navigation principale">
@@ -670,6 +659,15 @@
 </dialog>
 
 <!-- Vidéo de présentation -->
+<dialog id="pdf-dlg" aria-labelledby="pdf-t">
+  <div class="sheet-body" style="padding-bottom:calc(20px + env(safe-area-inset-bottom))">
+    <h2 class="sheet-title" id="pdf-t">Le rapport PDF est prêt</h2>
+    <button type="button" class="big" id="pdf-share">Envoyer ou partager</button>
+    <button type="button" class="big secondary" id="pdf-save" style="margin-top:10px">Enregistrer sur le téléphone</button>
+    <button type="button" class="ghost" id="pdf-close" style="margin-top:10px;width:100%">Annuler</button>
+  </div>
+</dialog>
+
 <dialog id="d-video" class="video-dlg" aria-label="Vidéo de présentation d'Îlot">
   <video id="video" controls playsinline preload="none" poster="demo/poster.jpg"></video>
   <button type="button" class="video-close" data-close aria-label="Fermer la vidéo"><svg class="ic"><use href="#i-x"/></svg></button>
@@ -1115,7 +1113,7 @@ function download(name, content, type){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type }));
   a.download = name; document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);   // certains téléphones lisent le fichier après coup
 }
 $('#btn-backup').onclick = () => download(`suivi-diabete-${dayKey(new Date())}.json`, JSON.stringify({ version:1, settings, entries }, null, 2), 'application/json');
 $('#btn-restore').onclick = () => $('#file-restore').click();
@@ -1142,28 +1140,6 @@ $('#btn-csv').onclick = () => {
       : [dayKey(d), hhmm(d), 'Insuline', '', '', e.name, String(e.dose).replace('.', ','), e.site, e.note]);
   }
   download(`suivi-diabete-${dayKey(new Date())}.csv`, '﻿' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'), 'text/csv');
-};
-$('#btn-print').onclick = () => {
-  const since = Date.now() - 30 * 864e5;
-  const days = {};
-  for (const e of entries.filter(e => e.ts >= since)){
-    const k = dayKey(new Date(e.ts)); (days[k] ||= { g:[], i:[] })[e.type === 'glucose' ? 'g' : 'i'].push(e);
-  }
-  const s = stats(fasting(30));
-  $('#print-area').innerHTML = `<h2>Îlot · Suivi glycémie & insuline${settings.name ? ' — ' + esc(settings.name) : ''}</h2>
-    <p>Période : 30 derniers jours (édité le ${new Date().toLocaleDateString('fr-FR')}). Objectif à jeun : ${fmtG(settings.low)}–${fmtG(settings.high)} ${U().label}.<br>
-    ${s.n ? `Moyenne à jeun : <b>${fmtG(s.avg)} ${U().label}</b> · ${s.pct}% dans l'objectif · ${s.hypos} hypoglycémie(s) · ${s.n} mesures.` : ''}</p>
-    ${chartSVG(fasting(30), 30)}
-    ${window.Suivi ? Suivi.printHTML() : ''}
-    <table><thead><tr><th>Date</th><th>Glycémies (${U().label})</th><th>Insuline</th><th>Notes</th></tr></thead><tbody>
-    ${Object.keys(days).sort().reverse().map(k => {
-      const d = days[k];
-      return `<tr><td>${new Date(k + 'T12:00').toLocaleDateString('fr-FR', { weekday:'short', day:'numeric', month:'short' })}</td>
-        <td>${d.g.sort((a, b) => a.ts - b.ts).map(e => `${hhmm(new Date(e.ts))} : <b>${fmtG(e.value)}</b>${e.ctx !== 'jeun' ? ' (' + (CTX[e.ctx] || e.ctx).toLowerCase() + ')' : ''}`).join('<br>')}</td>
-        <td>${d.i.map(e => `${hhmm(new Date(e.ts))} : ${e.dose} U ${esc(e.name || '')}`).join('<br>')}</td>
-        <td>${[...d.g, ...d.i].map(e => esc(e.note)).filter(Boolean).join(' · ')}</td></tr>`;
-    }).join('')}</tbody></table>`;
-  window.print();
 };
 
 /* ============ Rappels : agenda (.ics) ============ */
@@ -1295,5 +1271,6 @@ document.addEventListener('ilot-lang', () => { render(); if (window.Sync && Sync
 <script src="cloud.js"></script>
 <script src="repas.js"></script>
 <script src="suivi.js"></script>
+<script src="rapport.js"></script>
 </body>
 </html>

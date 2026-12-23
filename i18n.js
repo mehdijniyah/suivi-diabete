@@ -2,7 +2,7 @@
    Îlot — langues : français (fr) et darija marocaine (ary)
    Traduit l'interface à l'affichage : chaque texte français est
    remplacé par sa version darija (sens d'écriture de droite à gauche).
-   Le rapport pour le médecin (impression) reste en français.
+   Le rapport pour le médecin (PDF) reste en français.
    ========================================================= */
 (function () {
   const KEY = 'ilot.lang';
@@ -126,7 +126,7 @@
     "ex. repas de fête hier soir": "مثلاً: عرس البارح فالليل", "ex. Lantus, Toujeo, Levemir…": "مثلاً: Lantus, Toujeo, Levemir…", "ex. 18": "مثلاً: 18",
     "Hypoglycémie : resucrez-vous maintenant": "هبوط السكر: كولو السكر دابا", "Mesure corrigée": "القياس تصحح",
     "Glycémie enregistrée": "السكر تسجل", "Dose invalide": "الدوز ماشي صحيح", "Injection corrigée": "الإبرة تصححات",
-    "Injection enregistrée": "الإبرة تسجلات", "Supprimé": "تمسح", "Enregistré": "تسجل", "Fichier invalide": "الملف ماشي صحيح",
+    "Injection enregistrée": "الإبرة تسجلات", "Supprimé": "تمسح", "Le rapport PDF est prêt": "التقرير PDF واجد", "Envoyer ou partager": "صيفطوه ولا بارطاجيوه", "Enregistrer sur le téléphone": "سجلوه فالتيليفون", "Rapport PDF enregistré": "التقرير PDF تسجل", "Le rapport n'a pas pu être créé": "ما قدرناش نصاوبو التقرير", "Enregistré": "تسجل", "Fichier invalide": "الملف ماشي صحيح",
     "Mesures ajoutées": "القياسات تزادو", "Sauvegarde restaurée": "النسخة رجعات",
     "Vidéo de présentation d'Îlot": "فيديو التعريف بـ Îlot", "Fermer la vidéo": "سد الفيديو",
     // Compte en ligne (cloud.js)
@@ -234,7 +234,7 @@
 
   // ---------- Application à la page ----------
   const ATTRS = ['placeholder', 'aria-label', 'title'];
-  const skip = el => !el || el.closest('script,style,#print-area,[data-no-i18n],input,textarea');
+  const skip = el => !el || el.closest('script,style,[data-no-i18n],input,textarea');
   function doText(n) {
     if (skip(n.parentElement)) return;
     if (n.__tr === undefined || n.nodeValue !== n.__tr) n.__fr = n.nodeValue;     // nouveau texte écrit par l'appli
@@ -243,7 +243,7 @@
     if (n.nodeValue !== v) n.nodeValue = v;
   }
   function doAttrs(el) {
-    if (el.closest('script,style,#print-area,[data-no-i18n]')) return;
+    if (el.closest('script,style,[data-no-i18n]')) return;
     el.__a = el.__a || {};
     for (const a of ATTRS) {
       if (!el.hasAttribute(a)) continue;
