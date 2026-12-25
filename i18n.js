@@ -41,7 +41,7 @@
     "ex. Fatima": "مثلاً: فاطمة",
     // Accueil
     "Bonjour": "السلام", "Glycémie du matin": "السكر ديال الصباح", "Insuline du soir": "الأنسولين ديال الليل",
-    "À faire": "خاصها تدار", "À faire le matin": "خاصها تدار فالصباح", "Pas notée ce matin": "ما تسجلاتش هاد الصباح", "À faire ce soir": "خاصها تدار هاد الليلة",
+    "À faire": "خاصها تدار", "À faire le matin": "خاصها تدار فالصباح", "Pas notée ce matin": "ما تسجلاتش هاد الصباح", "Une injection déjà faite n'a pas été notée ? Vous pouvez encore l'ajouter.": "درتو شي إبرة وما سجلتوهاش؟ مازال تقدرو تزيدوها.", "Notez seulement une injection déjà faite, avec la vraie heure. Ne faites pas l'injection maintenant pour rattraper.": "سجلو غير الإبرة اللي ديجا درتوها، بالوقت الصحيح. ما ديروش الإبرة دابا باش تعوضو.", "À faire ce soir": "خاصها تدار هاد الليلة",
     "C'est le moment": "دابا الوقت", "À jeun, avant le petit-déjeuner": "على الريق، قبل الفطور",
     "Noter ma glycémie": "سجّل السكر ديالي", "Noter une autre mesure": "سجّل قياس آخر",
     "J'ai fait mon injection": "درت الإبرة ديالي", "Ajouter une autre injection": "زيد إبرة أخرى",
@@ -181,6 +181,7 @@
   const PAT = [
     [/^Glycémie : (avant le déjeuner|2 h après le déjeuner|avant le dîner|2 h après le dîner|au coucher)$/, (m, w) => `السكر: ${SLOT_AR[w]}`],
     [/^Avez-vous mesuré votre glycémie \((avant le déjeuner|2 h après le déjeuner|avant le dîner|2 h après le dîner|au coucher)\) \?$/, (m, w) => `واش قستو السكر (${SLOT_AR[w]})؟`],
+    [/^Faite (.+) soir \? La noter$/, (m, d) => `تدارت ${d === 'hier' ? 'البارح' : d} فالليل؟ سجلوها`],
     [/^Bonjour (.+)$/, (m, n) => `السلام ${n}`],
     [/^Suivi de (.+)$/, (m, n) => `التتبع ديال ${n === 'mon proche' ? 'القريب ديالي' : n}`],
     [/^(Mesurée|Faite|Prévue|Rappel|rappel) à (\d{1,2}:\d\d)$/, (m, w, h) => `${{ Mesurée: 'تقاس', Faite: 'تدارت', Prévue: 'مبرمجة', Rappel: 'التذكير', rappel: 'التذكير' }[w]} مع ${h}`],

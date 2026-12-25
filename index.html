@@ -66,6 +66,9 @@
   .slots{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
   .slot{width:100%;display:flex;align-items:center;gap:12px;text-align:start;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-height:64px;font:inherit}
   #gly-others:empty{display:none}
+  .alert.info{background:var(--brand-soft);color:var(--brand-ink)}
+  .late{display:grid;gap:8px;margin-top:12px}
+  .late button{width:100%;min-height:52px;font-size:1rem;background:var(--card);color:var(--ink);border:1px solid var(--line)}
   .slot.now{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
   .slot .sico{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-ink);flex:none}
   .slot.done .sico{background:var(--ok-soft);color:var(--ok)}
@@ -863,9 +866,15 @@ function renderToday(){
   // Bannière : alerte si hypo récente ou valeurs hautes répétées, ou injection d'hier oubliée
   let banner = '';
   const yest = new Date(eveningNow() - 864e5);
-  const anyEntries = entries.length > 0;
-  if (anyEntries && !insOf(yest).length && entries.some(e => e.ts < new Date(dayKey(yest)).getTime()))
-    banner += box('warn', 'alert', `Aucune injection notée hier soir. Si elle a été oubliée, ne doublez pas la dose : demandez conseil à votre médecin ou pharmacien.`);
+  // Soirées sans injection notée (3 dernières) : un bouton permet d'ajouter après coup une injection déjà faite
+  const missed = [1, 2, 3].map(n => { const d = new Date(eveningNow()); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d; })
+    .filter(d => !insOf(d).length && entries.some(e => e.ts < new Date(dayKey(d) + 'T00:00').getTime()));
+  const lateBtns = Sync.readOnly || !missed.length ? '' : `<div class="late">${missed.map(d =>
+    `<button type="button" data-late="${dayKey(d)}">Faite ${dayKey(d) === dayKey(yest) ? 'hier' : d.toLocaleDateString(LOC(), { weekday:'long' })} soir ? La noter</button>`).join('')}</div>`;
+  if (missed.some(d => dayKey(d) === dayKey(yest)))
+    banner += box('warn', 'alert', `<span>Aucune injection notée hier soir. Si elle a été oubliée, ne doublez pas la dose : demandez conseil à votre médecin ou pharmacien.</span>${lateBtns}`);
+  else if (lateBtns)
+    banner += box('info', 'syringe', `<span>Une injection déjà faite n'a pas été notée ? Vous pouvez encore l'ajouter.</span>${lateBtns}`);
   const last3 = fasting(4).sort((a, b) => b.ts - a.ts).slice(0, 3);
   if (last3.length === 3 && last3.every(e => e.value > settings.high))
     banner += box('warn', 'trend', `Glycémie à jeun au-dessus de l'objectif 3 matins de suite. Pensez à en parler à votre médecin.`);
@@ -891,6 +900,9 @@ function renderSlots(mins){
     return `<li>${Sync.readOnly ? `<div class="${cls}">${inner}</div>` : `<button type="button" class="${cls}" data-slot="${sl.id}">${inner}</button>`}</li>`;
   }).join('');
 }
+$('#banner').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-late]'); if (b && !Sync.readOnly) openIns(null, b.dataset.late);
+});
 $('#gly-others').onclick = ev => {
   const b = ev.target.closest('[data-gly]'), e = b && entries.find(x => x.id === b.dataset.gly);
   if (e && !Sync.readOnly) openGly(e);
@@ -1077,21 +1089,25 @@ $('#f-gly').onsubmit = ev => {
 
 let selectedSite = '';
 function lastSite(){ return sorted().find(e => e.type === 'insulin' && e.site)?.site; }
-function openIns(entry){
+// lateDay (AAAA-MM-JJ) : on note après coup l'injection de cette soirée-là
+function openIns(entry, lateDay){
   editing = entry && entry.id ? entry : null;
   const now = new Date();
   $('#d-ins-tt').textContent = editing ? "Corriger l'injection" : 'Mon injection';
   $('#i-del').hidden = !editing;
   $('#i-dose').value = String(editing ? editing.dose : settings.dose || '').replace('.', ',');
   $('#i-name').value = insName(editing ? editing.name : settings.insulin); $('#i-note').value = editing?.note || '';
-  setWhen('i', editing ? editing.ts : now);
+  setWhen('i', editing ? editing.ts : lateDay ? new Date(`${lateDay}T${settings.evening}`) : now);
+  if (lateDay) $('#i-when').hidden = false;   // l'heure prévue est proposée, à corriger si besoin
   selectedSite = editing?.site || '';
   $('#i-site').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.site === selectedSite));
   const ls = lastSite();
   $('#i-site-hint').textContent = !editing && ls ? `Dernière zone : ${ls}. Pensez à changer d'endroit.` : '';
   // Injection déjà notée pour cette soirée, ou il y a moins de 16 h
-  const today = editing ? null : insOf()[0] || sorted().find(e => e.type === 'insulin' && e.ts <= Date.now() && Date.now() - e.ts < 16 * 3600e3);
-  $('#i-warning').innerHTML = today
+  const today = editing || lateDay ? null : insOf()[0] || sorted().find(e => e.type === 'insulin' && e.ts <= Date.now() && Date.now() - e.ts < 16 * 3600e3);
+  $('#i-warning').innerHTML = lateDay
+    ? box('info', 'clock', `<b>${esc(relDay(new Date(lateDay + 'T12:00')))}</b><br><span>Notez seulement une injection déjà faite, avec la vraie heure. Ne faites pas l'injection maintenant pour rattraper.</span>`)
+    : today
     ? box('bad', 'alert', `<b>Attention :</b> une injection de ${String(today.dose).replace('.', ',')} unités a déjà été notée ${dayKey(new Date(today.ts)) === dayKey(now) ? "aujourd'hui" : 'hier'} à ${hhmm(new Date(today.ts))}. Ne refaites pas l'injection si elle a déjà été faite.`) : '';
   openDialog($('#d-ins'));
 }
